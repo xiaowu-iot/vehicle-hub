@@ -28,9 +28,9 @@ flowchart LR
     subgraph S["vehicle-hub (one jar, enabled by role)"]
         A["access<br/>808, active safety attachments, 32960 / HJ 1239"]
         M["media<br/>1078 ingest, remux, distribution"]
-        B(["UplinkBus"])
+        B(["EventBus"])
         P["platform<br/>registry, monitoring, tracks, alarms, commands, permissions, AI"]
-        X["push (interconnection)<br/>push, 808 forwarding, 809, open API"]
+        X["integration (interconnection)<br/>push, 808 forwarding, 809, open API"]
         A --> B
         B --> P
         B --> X
@@ -48,7 +48,7 @@ flowchart LR
 Key design decisions:
 
 1. **The protocol library is independent.** All encoding and decoding lives in iot-protocols; the platform depends only on its interfaces. The library does not depend on Spring and can be used on its own.
-2. **Access and business logic are separated by a bus.** The access layer only receives, decodes and acknowledges; decoded messages go onto `UplinkBus`, and the platform and push each subscribe to it. A slow subscriber never holds back access.
+2. **Access and business logic are separated by a bus.** The access layer only receives, decodes and acknowledges; decoded messages go onto the event bus (`EventBus`), and the platform and push each subscribe to it. A slow subscriber never holds back access.
 3. **Signaling and media are separate.** The 808 connection carries only signaling such as 0x9101 / 0x9102, while the media stream goes straight to the media role, so the two can be scaled independently.
 4. **Push is a first-class citizen.** It is not an add-on to alarm notification: it subscribes to the uplink bus directly and has its own queue, retries and logs.
 5. **One jar, enabled by role.** Small deployments run every role in one process; larger ones start several instances of the same jar, each with only some roles enabled.
@@ -60,11 +60,11 @@ Key design decisions:
 | `access` | 808 access, active safety attachment service, 32960 / HJ 1239 access | 808: 7808; attachments: 7809; 32960: 7814; HJ 1239: 7815 |
 | `media` | 1078 stream ingest, HTTP-FLV playback, intercom | Ingest: 7810; playback: forwarded through the Web port |
 | `platform` | Web console, API, WebSocket | 8086 |
-| `push` | Data push, 808 forwarding, 809 subordinate / superior | Listening when acting as superior over 809: 7813; slave link when acting as subordinate: 7812 |
+| `integration` | Data push, 808 forwarding, 809 subordinate / superior, open API | Listening when acting as superior over 809: 7813; slave link when acting as subordinate: 7812 |
 
 ```yaml
 vh:
-  roles: [access, media, platform, push]   # all enabled by default
+  roles: [access, media, platform, integration]   # all enabled by default
 ```
 
 ## 5. Standalone and Cluster
@@ -75,10 +75,11 @@ Everything that has to work across processes is abstracted behind an interface. 
 |---|---|---|
 | `SessionRegistry` | Which access node a terminal is connected to | In-memory Map |
 | `CommandGateway` | Send a command and wait for the reply | Direct call to the session |
-| `UplinkBus` | Uplink data distribution | In-process bounded queue |
-| `StreamRegistry` | Which media node holds which video stream | In-memory Map |
+| `EventBus` | Distributes events: locations, alarms, sessions, command replies | In-process bounded queue (`LocalEventBus`) |
 | `TrackStore` | Track read/write | MySQL / H2, one table per month |
 | `FileStore` | Attachments, photos, upgrade packages | Local directory (can be replaced with S3 / MinIO) |
+
+Video streams are currently scheduled by `StreamManager` inside the media process (on-demand pulling, one stream shared by many viewers, close after a grace period). To run several media nodes, add a layer in front of it that records which stream lives on which node.
 
 ## 6. Data Storage
 

@@ -45,7 +45,7 @@ java -jar vehicle-hub-server/target/vehicle-hub.jar
 ```
 
 - 浏览器打开 <http://localhost:8086>，管理员 `admin` 的初始密码在首次启动日志里（只打印一次）。
-- 把终端的服务器地址设为本机 IP、端口 `7808`。未登记的终端默认进入「注册审核」，也可配置为自动建档或直接拒绝。
+- 把终端的服务器地址设为本机 IP、端口 `7808`。未登记的终端默认自动建档，也可配置为进入「注册审核」或直接拒绝。
 - 终端能访问到的本机地址填在 `vh.public-host`：主动安全附件和视频推流地址会按它下发给终端。
 - 默认使用内置 H2，数据在 `./data`。生产环境改用 MySQL 8，参考 [config/application.yml.example](config/application.yml.example)。
 

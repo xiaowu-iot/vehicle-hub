@@ -45,7 +45,7 @@ java -jar vehicle-hub-server/target/vehicle-hub.jar
 ```
 
 - Open <http://localhost:8086>. The initial password of `admin` is printed once in the first startup log.
-- Point your terminals at this host, port `7808`. Unregistered terminals wait in "Registration review" by default; they can also be registered automatically or rejected.
+- Point your terminals at this host, port `7808`. Unregistered terminals are registered automatically by default; they can also be held in "Registration review" or rejected.
 - Set `vh.public-host` to an address the terminals can reach: it is sent to terminals for active safety attachments and video streaming.
 - Embedded H2 is used by default with data in `./data`. For production use MySQL 8, see [config/application.yml.example](config/application.yml.example).
 
