@@ -20,7 +20,7 @@ Device access → live monitoring → alarm handling → video → data push →
 - **Full coverage of the standard protocols**: JT/T 808 (2011 / 2013 / 2019 mixed), JT/T 1078 audio and video, JT/T 809 platform interconnection, active safety (Jiangsu, Guangdong, Zhejiang, Sichuan and other regional standards), GB/T 19056 driving recorders, GB/T 32960 new energy vehicles, HJ 1239 heavy-duty diesel vehicles
 - **AI-assisted command-center screen**: live vehicles and alarms on a real base map; click a vehicle for its track, live video, playback, two-way talk and commands; AI reads out situation briefings, and with AI on duty every new alarm gets handling advice you can apply in one click
 - **Closed-loop alarms**: terminal alarms, platform rules (overspeed, fatigue, offline, geofences, route deviation…) and active safety handled in one place; when attachments are missing, pull the recordings and track of the alarm period to reconstruct the incident
-- **Video out of the box**: JT/T 1078 live video pulled on demand and shared by many viewers, recording playback and two-way talk; FLV, HLS, RTSP, RTMP and WebRTC URLs for third parties via ZLMediaKit
+- **Video out of the box**: JT/T 1078 live video pulled on demand and shared by many viewers, recording playback and two-way talk; FLV, WS-FLV, HLS (m3u8), fMP4 (mp4), TS, RTSP, RTMP and WebRTC URLs for third parties via ZLMediaKit
 - **Data where you need it**: Webhook / MQTT / Kafka subscriptions with configurable field names, precision and time format, plus coordinate conversion to AMap / Baidu; 808 forwarding, 809 reporting, open API
 - **Visual terminal operations**: grouped parameter settings, 1078 video settings, remote control and per-terminal OTA, without memorizing parameter IDs
 - **Start with one jar, split when you grow**: runs standalone on embedded H2, switch to MySQL 8 for production; access, media, platform, integration and AI enabled by role
@@ -99,7 +99,7 @@ APIs may change before 1.0; check the release notes before upgrading.
 | [Architecture](docs/en/architecture.md) | Modules, event model, deployment roles |
 | [Development](docs/en/development.md) | Environment, build, coding and testing conventions |
 | [Data push](vehicle-hub-integration/docs/push.en.md) | Message format, message templates, signature verification |
-| [Video forwarding](vehicle-hub-media/docs/forwarding.md) | FLV / HLS / RTSP / RTMP / WebRTC for third parties via ZLMediaKit |
+| [Video forwarding](vehicle-hub-media/docs/forwarding.md) | FLV / WS-FLV / HLS (m3u8) / fMP4 (mp4) / TS / RTSP / RTMP / WebRTC for third parties via ZLMediaKit |
 | [MCP](vehicle-hub-ai/docs/mcp.en.md) | Let Claude and other agents use the platform directly |
 | [Web UI](vehicle-hub-web/README.en.md) | Frontend project and i18n conventions |
 

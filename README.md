@@ -20,7 +20,7 @@
 - **标准协议全覆盖**：JT/T 808（2011 / 2013 / 2019 混接）、JT/T 1078 音视频、JT/T 809 上下级平台、主动安全（苏标、粤标、浙标、川标等地方标准）、GB/T 19056 行驶记录仪、GB/T 32960 新能源车、HJ 1239 重型柴油车
 - **AI 加持的监控指挥大屏**：真实底图上实时显示车辆和报警；点车直接看轨迹、实时视频、录像回放、对讲、下发指令；AI 定时播报态势，AI 值守给每条新报警出处置建议并可一键执行
 - **报警闭环**：终端报警、平台规则（超速、疲劳、离线、围栏、偏离路线等）、主动安全统一处置；附件缺失时一键调取报警时段的录像和轨迹还原现场
-- **视频开箱即用**：1078 实时视频按需拉流、多人共享一路，录像回放、双向对讲；经 ZLMediaKit 给第三方提供 FLV、HLS、RTSP、RTMP、WebRTC 地址
+- **视频开箱即用**：1078 实时视频按需拉流、多人共享一路，录像回放、双向对讲；经 ZLMediaKit 给第三方提供 FLV、WS-FLV、HLS（m3u8）、fMP4（mp4）、TS、RTSP、RTMP、WebRTC 地址
 - **数据按需推送**：Webhook / MQTT / Kafka 订阅推送，字段名、精度、时间格式可配，坐标一键转高德 / 百度；808 转发、809 上报、开放接口
 - **终端运维可视化**：参数分组设置、1078 视频配置、远程控制、单台远程升级，不用记参数 ID
 - **一个 jar 起步，可拆分部署**：内置 H2 单机即可运行，生产切 MySQL 8；接入、媒体、平台、互联、AI 按角色启用
@@ -99,7 +99,7 @@ docker compose -f docker/compose.yaml --profile media up -d   # 再加 ZLMediaKi
 | [架构说明](docs/architecture.md) | 模块划分、事件模型、部署角色 |
 | [开发规范](docs/development.md) | 环境、构建、编码和测试约定 |
 | [数据推送](vehicle-hub-integration/docs/push.md) | 报文格式、报文模板、签名校验 |
-| [视频转发](vehicle-hub-media/docs/forwarding.md) | 经 ZLMediaKit 给第三方 FLV / HLS / RTSP / RTMP / WebRTC |
+| [视频转发](vehicle-hub-media/docs/forwarding.md) | 经 ZLMediaKit 给第三方 FLV / WS-FLV / HLS（m3u8）/ fMP4（mp4）/ TS / RTSP / RTMP / WebRTC |
 | [MCP](vehicle-hub-ai/docs/mcp.md) | 让 Claude 等 Agent 直接使用平台 |
 | [前端开发](vehicle-hub-web/README.md) | 前端工程、多语言约定 |
 

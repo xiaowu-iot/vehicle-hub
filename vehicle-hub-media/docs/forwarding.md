@@ -1,6 +1,6 @@
 # 视频转发：把实时视频给第三方系统
 
-第三方系统（行业应用、上级平台、大屏、NVR）要看车上的实时视频，但它们不认 JT/T 1078，只认 HTTP-FLV、HLS、RTSP、RTMP、WebRTC 这些通用格式。vehicle-hub 的做法是：
+第三方系统（行业应用、上级平台、大屏、NVR）要看车上的实时视频，但它们不认 JT/T 1078，只认 HTTP-FLV、HLS（m3u8）、fMP4、RTSP、RTMP、WebRTC 这些通用格式。vehicle-hub 的做法是：
 
 - 平台负责和终端打交道：下发 0x9101 开流、收 1078 码流、没人看了下发 0x9102 停流；
 - 码流用 RTMP 推给开源流媒体服务器 [ZLMediaKit](https://github.com/ZLMediaKit/ZLMediaKit)，由它把一路输入转成各种格式；
