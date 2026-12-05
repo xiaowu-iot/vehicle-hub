@@ -26,4 +26,12 @@ public interface ConfirmableTool extends AgentTool {
     default Set<String> editableFields() {
         return Set.of();
     }
+
+    /**
+     * 某条动作在确认卡片上给人改的字段，按显示顺序。默认就是 {@link #editableFields()}；
+     * 一个工具有多种用法、每种只用到其中几个字段时（比如下发指令），按动作参数收窄，别把用不到的空字段摆给人看。
+     */
+    default Set<String> editableFields(JsonNode payload) {
+        return editableFields();
+    }
 }

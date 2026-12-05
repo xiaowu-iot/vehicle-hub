@@ -18,6 +18,7 @@ import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -88,6 +89,25 @@ public class SendCommandTool implements ConfirmableTool {
     @Override
     public Set<String> editableFields() {
         return Set.of("intervalSeconds", "durationMinutes", "speedLimit", "phone", "monitor");
+    }
+
+    /** 卡片上只摆这条指令用得到的参数，按填写顺序。 */
+    @Override
+    public Set<String> editableFields(JsonNode payload) {
+        Kind kind;
+        try {
+            kind = Kind.valueOf(payload.path("command").asString(""));
+        } catch (IllegalArgumentException e) {
+            return Set.of();
+        }
+        List<String> fields = switch (kind) {
+            case TRACK_LOCATION -> List.of("intervalSeconds", "durationMinutes");
+            case SET_SPEED_LIMIT -> List.of("speedLimit");
+            case SET_REPORT_INTERVAL -> List.of("intervalSeconds");
+            case CALL_BACK -> List.of("phone", "monitor");
+            default -> List.of();
+        };
+        return new LinkedHashSet<>(fields);
     }
 
     @Override

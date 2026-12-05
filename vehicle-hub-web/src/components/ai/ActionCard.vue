@@ -13,7 +13,7 @@ import JsonBlock from '@/components/common/JsonBlock.vue'
  */
 const props = defineProps<{ action: ActionView }>()
 const emit = defineEmits<{ updated: [action: ActionView] }>()
-const { t } = useI18n()
+const { t, te } = useI18n()
 const busy = ref(false)
 const overrides = reactive<Record<string, string>>(
   Object.fromEntries(
@@ -22,6 +22,17 @@ const overrides = reactive<Record<string, string>>(
 )
 
 /** 状态标签的颜色；文字在 ai.action.status.<状态> */
+/** 字段名称：有翻译用翻译，没有就显示字段名 */
+function fieldLabel(f: string) {
+  const key = `ai.action.field.${f}`
+  return te(key) ? t(key) : f
+}
+
+/** 布尔参数用开关，不让人手填 true / false */
+function isBool(f: string) {
+  return typeof (props.action.payload ?? {})[f] === 'boolean' || ['monitor', 'tts', 'emergency'].includes(f)
+}
+
 const STATUS_TYPES: Record<string, 'warning' | 'success' | 'danger' | 'info' | 'primary'> = {
   PENDING: 'warning',
   EXECUTING: 'primary',
@@ -76,9 +87,10 @@ async function reject() {
       </el-collapse-item>
     </el-collapse>
     <template v-if="action.status === 'PENDING'">
-      <el-form v-if="action.editableFields.length" label-width="90px" size="small" class="action__edit">
-        <el-form-item v-for="f in action.editableFields" :key="f" :label="f">
-          <el-input v-model="overrides[f]" />
+      <el-form v-if="action.editableFields.length" label-width="120px" size="small" class="action__edit">
+        <el-form-item v-for="f in action.editableFields" :key="f" :label="fieldLabel(f)">
+          <el-switch v-if="isBool(f)" v-model="overrides[f]" active-value="true" inactive-value="false" />
+          <el-input v-else v-model="overrides[f]" />
         </el-form-item>
       </el-form>
       <div class="action__ops">

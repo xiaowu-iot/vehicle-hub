@@ -19,6 +19,17 @@ export default {
     validUntil: 'Valid until {time}',
     reject: 'Reject',
     confirm: 'Confirm and run',
+    field: {
+      intervalSeconds: 'Interval (s)',
+      durationMinutes: 'Duration (min)',
+      speedLimit: 'Max speed (km/h)',
+      phone: 'Call-back number',
+      monitor: 'Listen only',
+      text: 'Text',
+      tts: 'Read aloud',
+      emergency: 'Emergency',
+      answer: 'Answer',
+    },
   },
   diagnose: {
     title: 'AI connectivity diagnosis · {target}',

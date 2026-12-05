@@ -17,6 +17,18 @@ export default {
     validUntil: '{time} 前有效',
     reject: '拒绝',
     confirm: '确认执行',
+    /** 确认卡片上可改字段的名称，没列出的直接显示字段名 */
+    field: {
+      intervalSeconds: '上报间隔（秒）',
+      durationMinutes: '持续时间（分钟）',
+      speedLimit: '最高速度（km/h）',
+      phone: '回拨号码',
+      monitor: '只监听',
+      text: '文本内容',
+      tts: '语音播读',
+      emergency: '紧急消息',
+      answer: '回答内容',
+    },
   },
   diagnose: {
     title: 'AI 接入诊断 · {target}',

@@ -268,9 +268,10 @@ public class ActionService {
     }
 
     public ActionView view(PendingAction a) {
+        JsonNode payload = json.readTree(a.getPayload());
         Set<String> editable = registry.find(a.getTool()).filter(ConfirmableTool.class::isInstance)
-                .map(t -> ((ConfirmableTool) t).editableFields()).orElse(Set.of());
-        return new ActionView(a.getId(), a.getTool(), a.getTitle(), a.getDetail(), json.readTree(a.getPayload()), editable,
+                .map(t -> ((ConfirmableTool) t).editableFields(payload)).orElse(Set.of());
+        return new ActionView(a.getId(), a.getTool(), a.getTitle(), a.getDetail(), payload, editable,
                 a.getPermission(), a.getStatus(), a.getSource(), a.getUserId(), a.getUsername(), a.getConversationId(),
                 a.getRefKey(), a.getExpiresAt(), a.getDecidedBy(), a.getDecidedAt(), a.getSuccess(),
                 a.getResult() == null ? null : json.readTree(a.getResult()), a.getCreatedAt());

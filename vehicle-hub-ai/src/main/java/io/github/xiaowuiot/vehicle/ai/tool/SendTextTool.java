@@ -17,6 +17,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -60,7 +62,7 @@ public class SendTextTool implements ConfirmableTool {
 
     @Override
     public Set<String> editableFields() {
-        return Set.of("text", "tts", "emergency");
+        return new LinkedHashSet<>(List.of("text", "tts", "emergency"));
     }
 
     @Override

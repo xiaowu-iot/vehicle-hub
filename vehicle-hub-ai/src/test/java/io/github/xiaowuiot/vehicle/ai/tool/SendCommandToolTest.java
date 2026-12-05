@@ -56,4 +56,23 @@ class SendCommandToolTest {
         JsonNode values = new SendCommandTool(null, null).inputSchema().at("/properties/command/enum");
         assertThat(values.toString()).contains("REBOOT", "LOCK_DOOR").doesNotContain("FACTORY", "SHUTDOWN", "UPGRADE");
     }
+
+    @Test
+    void cardShowsOnlyFieldsTheCommandUses() {
+        SendCommandTool tool = new SendCommandTool(null, null);
+        assertThat(tool.editableFields(json.readTree("{\"command\":\"TRACK_LOCATION\"}")))
+                .containsExactly("intervalSeconds", "durationMinutes");
+        assertThat(tool.editableFields(json.readTree("{\"command\":\"SET_SPEED_LIMIT\"}"))).containsExactly("speedLimit");
+        assertThat(tool.editableFields(json.readTree("{\"command\":\"CALL_BACK\"}"))).containsExactly("phone", "monitor");
+        assertThat(tool.editableFields(json.readTree("{\"command\":\"REBOOT\"}"))).isEmpty();
+        assertThat(tool.editableFields(json.readTree("{}"))).isEmpty();
+    }
+
+    @Test
+    void acceptsValuesEditedOnTheCardAsText() {
+        assertThat(cmd("{\"command\":\"TRACK_LOCATION\",\"intervalSeconds\":\"15\",\"durationMinutes\":\"2\"}"))
+                .isEqualTo(new DeviceCommand.TrackLocation(15, 120));
+        assertThat(cmd("{\"command\":\"CALL_BACK\",\"phone\":\"13800138000\",\"monitor\":\"true\"}"))
+                .isEqualTo(new DeviceCommand.CallBack(true, "13800138000"));
+    }
 }

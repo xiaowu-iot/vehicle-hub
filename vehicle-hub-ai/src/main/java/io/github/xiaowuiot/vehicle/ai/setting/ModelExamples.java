@@ -24,7 +24,7 @@ public record ModelExamples(String provider, ChatProtocol protocol, String baseU
             new Entry("claude", new ModelExamples("Claude (Anthropic)", ChatProtocol.ANTHROPIC, "https://api.anthropic.com",
                     List.of("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"), true, "claude")),
             new Entry("qwen", new ModelExamples("qwen", ChatProtocol.OPENAI,
-                    "https://dashscope.aliyuncs.com/compatible-mode/v1", List.of("qwen-plus", "qwen-vl-plus"), true, "qwen")),
+                    "https://dashscope.aliyuncs.com/compatible-mode/v1", List.of("qwen3.8-flash", "qwen3.7-plus", "qwen4-max"), true, "qwen")),
             new Entry("deepseek", new ModelExamples("DeepSeek", ChatProtocol.OPENAI, "https://api.deepseek.com/v1",
                     List.of("deepseek-chat"), false, "deepseek")),
             new Entry("zhipu", new ModelExamples("zhipu", ChatProtocol.OPENAI, "https://open.bigmodel.cn/api/paas/v4",
