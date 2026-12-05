@@ -1,0 +1,22 @@
+/** 报警时段回放：录像回放、轨迹回放 */
+export default {
+  videoButton: '回放视频',
+  trackButton: '轨迹回放',
+  videoTip: '从终端存储里调取报警期间的录像，附件没上传或丢失时也能看',
+  trackTip: '在轨迹回放里查看报警前后的行驶过程',
+  title: '报警时段录像回放',
+  margin: '前后各',
+  seconds: '{n} 秒',
+  minutes: '{n} 分钟',
+  requery: '重新查询',
+  loading: '正在向终端查询录像…',
+  pick: '点右侧录像段开始回放',
+  noRecording: '终端在这段时间没有录像（可能未开启录像、存储已覆盖或终端离线）',
+  stillRecording: '报警刚发生不久，终端可能还在写这段录像，过几分钟再点「重新查询」',
+  channel: '通道',
+  segment: '录像段',
+  duration: '时长',
+  size: '大小',
+  hint: '只回放报警时段内的部分；终端需要在线。默认自动播放覆盖报警开始时刻的那一段。',
+  cellTitle: '{plate} · 通道 {channel} · {time}',
+}

@@ -1,0 +1,90 @@
+# 一键启动：docker compose -f docker/compose.yaml up -d
+# 默认只起平台 + MySQL；要视频转推、对象存储时加 --profile media / --profile storage。
+
+name: vehicle-hub
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: vehicle_hub
+      MYSQL_USER: vh
+      MYSQL_PASSWORD: ${VH_DB_PASSWORD:-change-me}
+      MYSQL_ROOT_PASSWORD: ${VH_DB_ROOT_PASSWORD:-change-me-too}
+      TZ: UTC
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci", "--max-connections=500"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uvh", "-p${VH_DB_PASSWORD:-change-me}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  vehicle-hub:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: vehicle-hub:latest
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/vehicle_hub?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&rewriteBatchedStatements=true
+      SPRING_DATASOURCE_USERNAME: vh
+      SPRING_DATASOURCE_PASSWORD: ${VH_DB_PASSWORD:-change-me}
+      VH_PUBLIC_HOST: ${VH_PUBLIC_HOST:-127.0.0.1}
+    ports:
+      - "8086:8086"   # Web
+      - "7808:7808"   # JT/T 808
+      - "7809:7809"   # 主动安全附件
+      - "7810:7810"   # JT/T 1078 收流
+      - "7812:7812"   # JT/T 809 从链路
+      - "7814:7814"   # GB/T 32960
+      - "7815:7815"   # HJ 1239
+    volumes:
+      - vh-data:/app/data
+      - vh-logs:/app/logs
+      - ./config:/app/config:ro
+
+  # 视频转发：平台把终端的 1078 码流 RTMP 推给它，它对第三方出 HTTP-FLV / HLS / RTSP / RTMP / WebRTC。
+  # 用法见 vehicle-hub-media/docs/forwarding.md。后台「视频转发」页面里填：
+  #   接口地址 http://zlmediakit:80   推流模板 rtmp://zlmediakit:1935/{app}/{stream}   平台地址 http://vehicle-hub:8086
+  # 接口密钥：首次启动时 ZLMediaKit 会生成随机密钥写进 config.ini，用下面的命令查看
+  #   docker compose -f docker/compose.yaml exec zlmediakit grep '^secret' /opt/media/conf/config.ini
+  zlmediakit:
+    profiles: ["media"]
+    image: zlmediakit/zlmediakit:master
+    restart: unless-stopped
+    ports:
+      - "1935:1935"       # RTMP（第三方拉流；平台在容器网络里推流）
+      - "8099:80"         # HTTP：HTTP-FLV、HLS、WebRTC 信令、管理接口
+      - "554:554"         # RTSP
+      - "8000:8000/udp"   # WebRTC 媒体
+      - "8000:8000/tcp"
+    volumes:
+      # 保存 config.ini：随机生成的接口密钥、平台写入的回调配置，重建容器后还在
+      - zlm-conf:/opt/media/conf
+
+  minio:
+    profiles: ["storage"]
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${VH_MINIO_USER:-vehiclehub}
+      MINIO_ROOT_PASSWORD: ${VH_MINIO_PASSWORD:-change-me-please}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+
+volumes:
+  mysql-data:
+  vh-data:
+  vh-logs:
+  minio-data:
+  zlm-conf:

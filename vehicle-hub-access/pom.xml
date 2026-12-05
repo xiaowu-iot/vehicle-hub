@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.xiaowuiot</groupId>
+        <artifactId>vehicle-hub</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>vehicle-hub-access</artifactId>
+    <name>vehicle-hub-access</name>
+    <description>终端接入：JT/T 808（含主动安全附件、GB/T 19056）、GB/T 32960 / HJ 1239 接入服务，会话、鉴权、指令网关</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>io.github.xiaowuiot</groupId>
+            <artifactId>vehicle-hub-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.xiaowuiot</groupId>
+            <artifactId>protocol-jt808</artifactId>
+        </dependency>
+        <!-- 只用 1078 的信令消息体（0x9101 / 0x9102 / 0x9201 / 0x9202 / 0x9205 / 0x1205），码流在 media 模块 -->
+        <dependency>
+            <groupId>io.github.xiaowuiot</groupId>
+            <artifactId>protocol-jt1078</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.xiaowuiot</groupId>
+            <artifactId>protocol-adas</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.xiaowuiot</groupId>
+            <artifactId>protocol-gb19056</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.xiaowuiot</groupId>
+            <artifactId>protocol-gb32960</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+    </dependencies>
+
+</project>

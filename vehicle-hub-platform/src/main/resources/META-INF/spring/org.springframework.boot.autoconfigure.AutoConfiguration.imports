@@ -1,0 +1,2 @@
+io.github.xiaowuiot.vehicle.platform.PlatformAutoConfiguration
+io.github.xiaowuiot.vehicle.platform.NonPlatformSecurityAutoConfiguration

@@ -1,0 +1,12 @@
+vehicle-hub（小物车辆设备平台）
+Copyright 2026 小物学长
+
+本软件以 Apache License 2.0 发布，见 LICENSE。
+
+第三方组件以依赖方式引入（Maven、npm），不随源码分发，各自遵循其许可证，主要有：
+  Spring Boot、Netty、Hibernate、Flyway、H2（Apache-2.0 / EPL / MPL）
+  Vue、Element Plus、ECharts、Leaflet、mpegts.js、Supercluster（MIT / Apache-2.0 / BSD-2-Clause / ISC）
+  iot-protocols（Apache-2.0）https://github.com/xiaowu-iot/iot-protocols
+
+地图底图来自配置的瓦片服务（高德、OpenStreetMap 等），使用时请遵守相应服务条款并保留署名。
+视频转发使用独立部署的 ZLMediaKit（MIT），不随本软件分发。

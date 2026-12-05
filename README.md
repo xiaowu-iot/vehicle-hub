@@ -1,0 +1,137 @@
+<div align="center">
+
+# vehicle-hub（小物车辆设备平台）
+
+**开源的通用车辆设备平台**
+
+终端接入 → 实时监控 → 报警处置 → 视频 → 数据推送 → AI 值守，一个平台走完
+
+[English](README.en.md) · [在线体验](https://vehicle.xiaowuiot.com) · [快速开始](#快速开始) · [功能一览](#功能一览) · [文档](#文档) · [版本历史](#版本历史) · [配套教程](https://learn.xiaowuiot.com)
+
+[![版本](https://img.shields.io/badge/%E7%89%88%E6%9C%AC-v0.1.0-brightgreen)](#版本历史)
+[![许可证](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-Apache--2.0-blue)](LICENSE)
+[![JDK](https://img.shields.io/badge/JDK-21-orange)](#开发)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2-6db33f)](#开发)
+
+</div>
+
+## 亮点
+
+- **标准协议全覆盖**：JT/T 808（2011 / 2013 / 2019 混接）、JT/T 1078 音视频、JT/T 809 上下级平台、主动安全（苏标、粤标、浙标、川标等地方标准）、GB/T 19056 行驶记录仪、GB/T 32960 新能源车、HJ 1239 重型柴油车
+- **AI 加持的监控指挥大屏**：真实底图上实时显示车辆和报警；点车直接看轨迹、实时视频、录像回放、对讲、下发指令；AI 定时播报态势，AI 值守给每条新报警出处置建议并可一键执行
+- **报警闭环**：终端报警、平台规则（超速、疲劳、离线、围栏、偏离路线等）、主动安全统一处置；附件缺失时一键调取报警时段的录像和轨迹还原现场
+- **视频开箱即用**：1078 实时视频按需拉流、多人共享一路，录像回放、双向对讲；经 ZLMediaKit 给第三方提供 FLV、HLS、RTSP、RTMP、WebRTC 地址
+- **数据按需推送**：Webhook / MQTT / Kafka 订阅推送，字段名、精度、时间格式可配，坐标一键转高德 / 百度；808 转发、809 上报、开放接口
+- **终端运维可视化**：参数分组设置、1078 视频配置、远程控制、单台远程升级，不用记参数 ID
+- **一个 jar 起步，可拆分部署**：内置 H2 单机即可运行，生产切 MySQL 8；接入、媒体、平台、互联、AI 按角色启用
+- **中英文双语**：界面、接口返回信息、文档都提供中英文
+
+## 快速开始
+
+需要 JDK 21、Maven 3.9+、Node.js 22。
+
+```bash
+# 1. 安装协议库（尚未发布到 Maven 中央仓库）
+git clone https://github.com/xiaowu-iot/iot-protocols.git
+(cd iot-protocols && mvn -B install -DskipTests)
+
+# 2. 构建平台（含前端）
+git clone https://github.com/xiaowu-iot/vehicle-hub.git && cd vehicle-hub
+(cd vehicle-hub-web && npm ci && npm run build)
+mvn -B install -DskipTests -Pweb
+
+# 3. 启动
+java -jar vehicle-hub-server/target/vehicle-hub.jar
+```
+
+- 浏览器打开 <http://localhost:8086>，管理员 `admin` 的初始密码在首次启动日志里（只打印一次）。
+- 把终端的服务器地址设为本机 IP、端口 `7808`。未登记的终端默认进入「注册审核」，也可配置为自动建档或直接拒绝。
+- 终端能访问到的本机地址填在 `vh.public-host`：主动安全附件和视频推流地址会按它下发给终端。
+- 默认使用内置 H2，数据在 `./data`。生产环境改用 MySQL 8，参考 [config/application.yml.example](config/application.yml.example)。
+
+### Docker
+
+```bash
+docker compose -f docker/compose.yaml up -d                   # 平台 + MySQL
+docker compose -f docker/compose.yaml --profile media up -d   # 再加 ZLMediaKit（视频转发）
+```
+
+## 功能一览
+
+- **设备接入**：JT/T 808-2011 / 2013 / 2019 混接，按终端或型号指定协议版本和主动安全地方标准；报警附件服务；GB/T 19056、GB/T 32960、HJ 1239；未登记终端自动建档、待审核或拒绝
+- **实时监控**：WebSocket 推送，上千辆车流畅显示；按组织分组的车辆树；23 种俯视车标随车型显示、颜色表示状态；设备影子、报文监视
+- **轨迹回放**：按车速着色（正常绿色、超速红色，越快越深）、信号缺失画虚线；停留点、里程统计、漂移过滤
+- **报警**：终端报警位、平台规则（超速、疲劳、离线、超时停车、围栏进出、区域超速、停留、偏离路线）、主动安全；报警时段录像和轨迹回放；处置闭环；钉钉、企业微信、飞书、邮件、Webhook 通知
+- **视频**：JT/T 1078 实时视频、录像查询与回放、随路声音、双向对讲；视频监控按组织树选车，主子码流切换
+- **监控大屏**：1920×1080 自适应；车辆状态、今日运营、组织分布、里程排行、报警分析和趋势；点车看轨迹、视频、回放、对讲、下发指令
+- **AI 与 Agent**：AI 播报、AI 报警处置建议（可按级别自动处置）、主动安全报警图片复核、报文解读、接入诊断、安全日报、平台助手（查询和下发常用指令，写操作需人确认）、运维值守、MCP Server；模型自行配置（OpenAI 兼容接口或 Claude），未配置时播报和处置建议按模板与规则工作
+- **平台互联**：数据推送（订阅、过滤、报文模板、失败重试、熔断、死信重投）、808 转发（一车多平台）、JT/T 809 上下级平台、开放接口（令牌分只读 / 指令权限）
+- **终端运维**：分组参数读写、1078 音视频参数与通道配置、重启、恢复出厂、切换服务器、远程升级
+- **台账与权限**：组织、车辆、终端、终端型号、SIM 卡、驾驶员、传感器模板；角色与数据权限；导入导出
+- **平台监控**：CPU、内存、连接数、视频流、推送积压，各条推送 / 转发 / 809 链路状态，24 小时运行曲线
+
+平台不包含行业业务。行业系统通过数据推送、开放接口或 MCP 接入。
+
+## 端口
+
+| 端口 | 用途 |
+|---|---|
+| 8086 | Web：后台、接口、视频播放、WebSocket |
+| 7808 | JT/T 808 终端接入 |
+| 7809 | 主动安全报警附件 |
+| 7810 | JT/T 1078 音视频收流 |
+| 7812 | JT/T 809 从链路（作为下级） |
+| 7813 | JT/T 809 接收下级平台（作为上级，默认关闭） |
+| 7814 / 7815 | GB/T 32960 / HJ 1239 |
+
+## 版本历史
+
+| 版本 | 日期 | 主要内容 |
+|---|---|---|
+| v0.1.0 | 2026-12-05 | 首个版本：808 / 1078 / 809 / 主动安全 / 19056 / 32960 / HJ 1239 接入，实时监控、轨迹、报警、视频、监控大屏、数据推送、终端运维、AI 与 Agent、中英文双语 |
+
+1.0 之前接口可能调整，升级前请查看对应版本说明。
+
+## 文档
+
+| 文档 | 说明 |
+|---|---|
+| [架构说明](docs/architecture.md) | 模块划分、事件模型、部署角色 |
+| [开发规范](docs/development.md) | 环境、构建、编码和测试约定 |
+| [数据推送](vehicle-hub-integration/docs/push.md) | 报文格式、报文模板、签名校验 |
+| [视频转发](vehicle-hub-media/docs/forwarding.md) | 经 ZLMediaKit 给第三方 FLV / HLS / RTSP / RTMP / WebRTC |
+| [MCP](vehicle-hub-ai/docs/mcp.md) | 让 Claude 等 Agent 直接使用平台 |
+| [前端开发](vehicle-hub-web/README.md) | 前端工程、多语言约定 |
+
+## 开发
+
+```bash
+mvn -B install                                  # 构建并运行后端测试
+cd vehicle-hub-web
+npm run dev                                     # 前端开发服务器（代理到 8086）
+npm run type-check && npm run lint && npm run i18n:check
+```
+
+## 目录结构
+
+```
+vehicle-hub-core/          共享内核：事件模型、事件总线、模块间接口、地理计算、文件存储
+vehicle-hub-access/        终端接入：808、主动安全附件、19056、32960 / HJ 1239，会话与指令网关
+vehicle-hub-media/         1078 媒体：收流、HTTP-FLV、回放、对讲、视频转发
+vehicle-hub-platform/      平台：认证权限、台账、监控、轨迹、报警、围栏、通知、报表、远程升级、开放接口、大屏
+vehicle-hub-integration/   平台互联：数据推送、808 转发、809
+vehicle-hub-ai/            AI 与 Agent：模型接入、AI 辅助、平台助手、运维值守、MCP Server
+vehicle-hub-server/        启动入口：一个 jar 按角色（vh.roles）启用各模块
+vehicle-hub-web/           前端：Vite + Vue 3 + TypeScript + Element Plus
+docker/                    Dockerfile 与 compose
+config/                    配置示例
+docs/                      架构与开发文档
+```
+
+技术栈：JDK 21（虚拟线程、record、sealed + 模式匹配）、Spring Boot 4.2、Netty、H2 / MySQL 8 + Flyway、Vue 3。协议编解码在 [iot-protocols](https://github.com/xiaowu-iot/iot-protocols)。
+
+## 许可证
+
+[Apache-2.0](LICENSE)，见 [NOTICE](NOTICE)。
+
+作者：小物学长，邮箱 177183719@qq.com。使用问题、功能建议欢迎提 [Issue](https://github.com/xiaowu-iot/vehicle-hub/issues)；平台开发的系统讲解见[配套教程](https://learn.xiaowuiot.com)。

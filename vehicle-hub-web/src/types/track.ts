@@ -1,0 +1,51 @@
+import type { CoordinateSystem, Id, Instant } from './common'
+
+export interface TrackPoint {
+  t: Instant
+  lng: number
+  lat: number
+  speed: number
+  direction: number
+  altitude: number
+  mileage: number | null
+  alarmFlags: number
+  statusFlags: number
+  replay: boolean
+}
+
+export interface TrackStop {
+  start: Instant
+  end: Instant
+  seconds: number
+  lng: number
+  lat: number
+  accOn: boolean
+}
+
+export interface TrackStats {
+  rawCount: number
+  pointCount: number
+  driftCount: number
+  distanceKm: number
+  meterKm: number | null
+  maxSpeed: number
+  avgSpeed: number
+  durationSeconds: number
+}
+
+export interface TrackResult {
+  vehicleId: Id
+  coord: CoordinateSystem
+  points: TrackPoint[]
+  stops: TrackStop[]
+  stats: TrackStats
+  truncated: boolean
+}
+
+export interface TrackQuery {
+  vehicleId: Id
+  from: Instant
+  to: Instant
+  simplify?: number
+  filterDrift?: boolean
+}

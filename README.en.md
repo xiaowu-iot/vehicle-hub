@@ -1,0 +1,137 @@
+<div align="center">
+
+# vehicle-hub
+
+**An open-source, general-purpose vehicle device platform**
+
+Device access → live monitoring → alarm handling → video → data push → AI on duty, all in one platform
+
+[简体中文](README.md) · [Live demo](https://vehicle.xiaowuiot.com) · [Quick start](#quick-start) · [Features](#features) · [Docs](#docs) · [Releases](#releases)
+
+[![Version](https://img.shields.io/badge/version-v0.1.0-brightgreen)](#releases)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![JDK](https://img.shields.io/badge/JDK-21-orange)](#development)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2-6db33f)](#development)
+
+</div>
+
+## Highlights
+
+- **Full coverage of the standard protocols**: JT/T 808 (2011 / 2013 / 2019 mixed), JT/T 1078 audio and video, JT/T 809 platform interconnection, active safety (Jiangsu, Guangdong, Zhejiang, Sichuan and other regional standards), GB/T 19056 driving recorders, GB/T 32960 new energy vehicles, HJ 1239 heavy-duty diesel vehicles
+- **AI-assisted command-center screen**: live vehicles and alarms on a real base map; click a vehicle for its track, live video, playback, two-way talk and commands; AI reads out situation briefings, and with AI on duty every new alarm gets handling advice you can apply in one click
+- **Closed-loop alarms**: terminal alarms, platform rules (overspeed, fatigue, offline, geofences, route deviation…) and active safety handled in one place; when attachments are missing, pull the recordings and track of the alarm period to reconstruct the incident
+- **Video out of the box**: JT/T 1078 live video pulled on demand and shared by many viewers, recording playback and two-way talk; FLV, HLS, RTSP, RTMP and WebRTC URLs for third parties via ZLMediaKit
+- **Data where you need it**: Webhook / MQTT / Kafka subscriptions with configurable field names, precision and time format, plus coordinate conversion to AMap / Baidu; 808 forwarding, 809 reporting, open API
+- **Visual terminal operations**: grouped parameter settings, 1078 video settings, remote control and per-terminal OTA, without memorizing parameter IDs
+- **Start with one jar, split when you grow**: runs standalone on embedded H2, switch to MySQL 8 for production; access, media, platform, integration and AI enabled by role
+- **Bilingual**: UI, API messages and documentation in Chinese and English
+
+## Quick start
+
+Requires JDK 21, Maven 3.9+ and Node.js 22.
+
+```bash
+# 1. Install the protocol libraries (not on Maven Central yet)
+git clone https://github.com/xiaowu-iot/iot-protocols.git
+(cd iot-protocols && mvn -B install -DskipTests)
+
+# 2. Build the platform (with the web UI)
+git clone https://github.com/xiaowu-iot/vehicle-hub.git && cd vehicle-hub
+(cd vehicle-hub-web && npm ci && npm run build)
+mvn -B install -DskipTests -Pweb
+
+# 3. Run
+java -jar vehicle-hub-server/target/vehicle-hub.jar
+```
+
+- Open <http://localhost:8086>. The initial password of `admin` is printed once in the first startup log.
+- Point your terminals at this host, port `7808`. Unregistered terminals wait in "Registration review" by default; they can also be registered automatically or rejected.
+- Set `vh.public-host` to an address the terminals can reach: it is sent to terminals for active safety attachments and video streaming.
+- Embedded H2 is used by default with data in `./data`. For production use MySQL 8, see [config/application.yml.example](config/application.yml.example).
+
+### Docker
+
+```bash
+docker compose -f docker/compose.yaml up -d                   # platform + MySQL
+docker compose -f docker/compose.yaml --profile media up -d   # plus ZLMediaKit (video forwarding)
+```
+
+## Features
+
+- **Device access**: mixed JT/T 808-2011 / 2013 / 2019, protocol version and active safety regional standard per terminal or model; alarm attachment service; GB/T 19056, GB/T 32960, HJ 1239; unregistered terminals auto-registered, held for review or rejected
+- **Live monitoring**: WebSocket push, smooth with thousands of vehicles; vehicle tree grouped by organization; 23 top-down vehicle-type icons colored by status; device shadow, message monitor
+- **Track playback**: colored by speed (green when normal, red when speeding, darker when faster), dashed where data is missing; stops, mileage, drift filtering
+- **Alarms**: terminal alarm flags, platform rules (overspeed, fatigue, offline, overtime parking, geofence enter / exit, zone overspeed, dwell, route deviation), active safety; recordings and track for the alarm period; closed-loop handling; DingTalk, WeCom, Feishu, email and webhook notifications
+- **Video**: JT/T 1078 live video, recording search and playback, audio, two-way talk; pick vehicles from the organization tree, switch main / sub streams
+- **Monitoring screen**: adaptive 1920×1080; vehicle status, today's operations, vehicles by organization, mileage ranking, alarm analysis and trends; click a vehicle for track, video, playback, talk and commands
+- **AI and agents**: AI briefings, AI alarm handling advice (optional automatic handling by level), active safety image review, message interpretation, access diagnosis, daily safety report, platform assistant (queries and common commands, writes need human confirmation), ops watch, MCP Server; bring your own model (OpenAI-compatible API or Claude); without a model, briefings and advice fall back to templates and rules
+- **Platform interconnection**: data push (subscriptions, filters, message templates, retries, circuit breaker, dead-letter redelivery), 808 forwarding (one vehicle to several platforms), JT/T 809 superior / subordinate platforms, open API (read-only or command tokens)
+- **Terminal operations**: grouped parameter read / write, 1078 audio / video parameters and channels, reboot, factory reset, switch server, OTA upgrade
+- **Ledger and permissions**: organizations, vehicles, terminals, terminal models, SIM cards, drivers, sensor templates; roles and data scopes; import and export
+- **Platform monitoring**: CPU, memory, connections, video streams, push backlog, the state of every push / forwarding / 809 link, 24-hour charts
+
+The platform contains no industry-specific business logic. Industry systems connect through data push, the open API or MCP.
+
+## Ports
+
+| Port | Purpose |
+|---|---|
+| 8086 | Web: console, API, video playback, WebSocket |
+| 7808 | JT/T 808 terminal access |
+| 7809 | Active safety alarm attachments |
+| 7810 | JT/T 1078 audio / video ingest |
+| 7812 | JT/T 809 sub link (as a subordinate) |
+| 7813 | JT/T 809 subordinate platforms (as a superior, off by default) |
+| 7814 / 7815 | GB/T 32960 / HJ 1239 |
+
+## Releases
+
+| Version | Date | Highlights |
+|---|---|---|
+| v0.1.0 | 2026-12-05 | First release: 808 / 1078 / 809 / active safety / 19056 / 32960 / HJ 1239 access, live monitoring, tracks, alarms, video, monitoring screen, data push, terminal operations, AI and agents, Chinese and English |
+
+APIs may change before 1.0; check the release notes before upgrading.
+
+## Docs
+
+| Document | Description |
+|---|---|
+| [Architecture](docs/en/architecture.md) | Modules, event model, deployment roles |
+| [Development](docs/en/development.md) | Environment, build, coding and testing conventions |
+| [Data push](vehicle-hub-integration/docs/push.en.md) | Message format, message templates, signature verification |
+| [Video forwarding](vehicle-hub-media/docs/forwarding.md) | FLV / HLS / RTSP / RTMP / WebRTC for third parties via ZLMediaKit |
+| [MCP](vehicle-hub-ai/docs/mcp.en.md) | Let Claude and other agents use the platform directly |
+| [Web UI](vehicle-hub-web/README.en.md) | Frontend project and i18n conventions |
+
+## Development
+
+```bash
+mvn -B install                                  # build and run the backend tests
+cd vehicle-hub-web
+npm run dev                                     # frontend dev server (proxies to 8086)
+npm run type-check && npm run lint && npm run i18n:check
+```
+
+## Project layout
+
+```
+vehicle-hub-core/          Shared kernel: event model, event bus, module interfaces, geo utilities, file storage
+vehicle-hub-access/        Device access: 808, active safety attachments, 19056, 32960 / HJ 1239, sessions and command gateway
+vehicle-hub-media/         1078 media: ingest, HTTP-FLV, playback, talk, video forwarding
+vehicle-hub-platform/      Platform: auth, ledger, monitoring, tracks, alarms, geofences, notifications, reports, OTA, open API, screen
+vehicle-hub-integration/   Interconnection: data push, 808 forwarding, 809
+vehicle-hub-ai/            AI and agents: model access, AI assist, platform assistant, ops watch, MCP Server
+vehicle-hub-server/        Entry point: one jar enabling modules by role (vh.roles)
+vehicle-hub-web/           Web UI: Vite + Vue 3 + TypeScript + Element Plus
+docker/                    Dockerfile and compose
+config/                    Configuration example
+docs/                      Architecture and development docs
+```
+
+Stack: JDK 21 (virtual threads, records, sealed types + pattern matching), Spring Boot 4.2, Netty, H2 / MySQL 8 + Flyway, Vue 3. Protocol codecs live in [iot-protocols](https://github.com/xiaowu-iot/iot-protocols).
+
+## License
+
+[Apache-2.0](LICENSE), see [NOTICE](NOTICE).
+
+Author: 小物学长 (177183719@qq.com). Questions and feature requests are welcome as [issues](https://github.com/xiaowu-iot/vehicle-hub/issues).

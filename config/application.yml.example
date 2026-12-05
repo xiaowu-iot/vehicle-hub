@@ -1,0 +1,104 @@
+# vehicle-hub 部署配置样例。复制成 config/application.yml（和 jar 同目录的 config 下），只改需要改的项。
+# 所有配置项的默认值都写在各模块的 *Properties 类里，下面列的是部署时最常改的。
+
+vh:
+  # 启用的角色，空表示全部（单机）。拆分部署时每个进程只开一部分：access / media / platform / integration
+  roles: []
+  # 集群部署时每个进程不同（0~1023），用来生成不重复的 ID
+  node-id: 0
+  data-dir: ./data
+  # 终端能访问到的本机地址（公网 IP 或域名）。主动安全附件地址、1078 推流地址会下发给终端，填错终端就传不上来
+  public-host: 127.0.0.1
+  zone: Asia/Shanghai
+
+  access:
+    jt808:
+      port: 7808
+      max-connections: 20000
+      max-connections-per-ip: 50
+    adas:
+      port: 7809
+      # 收到带附件的主动安全报警后自动让终端上传附件
+      auto-fetch: true
+    gb32960:
+      enabled: true
+      port: 7814
+    hj1239:
+      enabled: true
+      port: 7815
+
+  media:
+    port: 7810
+    # 无人观看多久关流
+    idle-timeout: 30s
+    max-streams: 200
+    relay:
+      # 开启后每路视频同时转推到 ZLMediaKit / SRS，可以提供 HLS、WebRTC
+      enabled: false
+      url: rtmp://127.0.0.1:1935/live/{streamId}
+
+  platform:
+    # 报警通知的 Webhook 地址默认不允许指向本机和内网；内网接收端要放行：
+    # notify:
+    #   outbound:
+    #     allowed-hosts: [10.0.8.0/24]
+    security:
+      # 不填时首次启动自动生成并保存在 {data-dir}/keys/jwt.key；集群部署时各节点要用同一个
+      jwt-secret:
+      access-token-ttl: 2h
+      refresh-token-ttl: 7d
+    registration:
+      # 未登记终端注册时：AUTO 自动建档 / REVIEW 进待审核列表 / REJECT 拒绝
+      policy: AUTO
+    track:
+      retention-months: 12
+    # web:
+    #   # 前后端分开部署时填前端地址（默认只放行开发用的 http://localhost:5173）
+    #   cors-allowed-origins: [https://fleet.example.com]
+
+  integration:
+    push:
+      enabled: true
+      max-attempts: 10
+    # 推送 / 808 转发 / 809 的出站地址检查：本机回环、链路本地（含云主机元数据地址）默认禁止，内网默认允许
+    # outbound:
+    #   allow-private: false          # 部署在公有云时建议关掉内网，再用 allow-cidrs 精确放行
+    #   allow-cidrs: [10.1.2.0/24]
+    jt809:
+      upper:
+        # 作为上级平台接收下级平台接入
+        enabled: false
+        port: 7813
+
+  ai:
+    # 打开后到后台「AI → 模型设置」里配置模型和 key
+    enabled: false
+    # 模型地址默认不允许指向本机和内网；用本机 Ollama / vLLM 时放行：
+    # outbound:
+    #   allowed-hosts: [localhost, 127.0.0.1]
+
+spring:
+  # 生产环境建议用 MySQL 8：
+  # datasource:
+  #   url: jdbc:mysql://127.0.0.1:3306/vehicle_hub?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&rewriteBatchedStatements=true
+  #   username: vh
+  #   password: change-me
+  #
+  # 邮件通知渠道需要：
+  # mail:
+  #   host: smtp.example.com
+  #   port: 465
+  #   username: alert@example.com
+  #   password: change-me
+  #   properties:
+  #     mail.smtp.ssl.enable: true
+
+server:
+  port: 8086
+
+# 生产环境建议关闭接口文档
+# springdoc:
+#   api-docs:
+#     enabled: false
+#   swagger-ui:
+#     enabled: false

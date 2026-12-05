@@ -1,0 +1,410 @@
+<script setup lang="ts">
+import { computed, onActivated, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { useI18n } from 'vue-i18n'
+import { useRealtimeStore } from '@/stores/realtime'
+import { useOrgStore } from '@/stores/org'
+import { useTalk } from '@/composables/useTalk'
+import { usePermission } from '@/composables/usePermission'
+import { videoChannelsOf } from '@/composables/useVideoChannels'
+import type { Id } from '@/types/common'
+import type { CellSource } from '@/types/video'
+import type { VehicleStatus } from '@/types/monitor'
+import type { OrgNode } from '@/types/system'
+import VideoCell from '@/components/video/VideoCell.vue'
+
+const LAYOUTS = [1, 4, 9, 16] as const
+
+const { t } = useI18n()
+const realtime = useRealtimeStore()
+const org = useOrgStore()
+const route = useRoute()
+const { can } = usePermission()
+const talk = useTalk()
+
+const layout = ref<(typeof LAYOUTS)[number]>(4)
+const cells = ref<(CellSource | null)[]>(Array.from({ length: 16 }, () => null))
+const activeCell = ref(0)
+const keyword = ref('')
+const onlyOnline = ref(true)
+const expanded = ref<Id | null>(null)
+const channels = shallowRef<number[]>([])
+
+const vehicles = computed<VehicleStatus[]>(() => {
+  void realtime.version
+  const kw = keyword.value.trim().toLowerCase()
+  const list = [...realtime.vehicles.values()].filter(
+    (v) => v.terminalId && (!onlyOnline.value || v.online) && (!kw || v.plateNo.toLowerCase().includes(kw)),
+  )
+  return list
+    .sort((a, b) => Number(b.online) - Number(a.online) || a.plateNo.localeCompare(b.plateNo, 'zh-CN'))
+    .slice(0, 2000)
+})
+
+/** 按组织分组的树：组织（在线 / 总数）→ 车辆 → 通道。组织树里找不到的车放进「其他」 */
+interface OrgGroup {
+  id: string
+  name: string
+  depth: number
+  total: number
+  online: number
+  vehicles: VehicleStatus[]
+  children: OrgGroup[]
+}
+type Row = { kind: 'org'; group: OrgGroup } | { kind: 'vehicle'; vehicle: VehicleStatus; depth: number }
+
+const collapsed = ref(new Set<string>())
+
+const groups = computed<OrgGroup[]>(() => {
+  const byOrg = new Map<Id, VehicleStatus[]>()
+  for (const v of vehicles.value) {
+    const list = byOrg.get(v.orgId)
+    if (list) list.push(v)
+    else byOrg.set(v.orgId, [v])
+  }
+  const placed = new Set<Id>()
+  const walk = (n: OrgNode, depth: number): OrgGroup | null => {
+    const children = (n.children ?? []).map((c) => walk(c, depth + 1)).filter((c): c is OrgGroup => c != null)
+    const own = byOrg.get(n.id) ?? []
+    own.forEach((v) => placed.add(v.vehicleId))
+    const total = own.length + children.reduce((s, c) => s + c.total, 0)
+    if (!total) return null
+    const online = own.filter((v) => v.online).length + children.reduce((s, c) => s + c.online, 0)
+    return { id: String(n.id), name: n.name, depth, total, online, vehicles: own, children }
+  }
+  const roots = org.tree.map((n) => walk(n, 0)).filter((g): g is OrgGroup => g != null)
+  const rest = vehicles.value.filter((v) => !placed.has(v.vehicleId))
+  if (rest.length)
+    roots.push({
+      id: 'other',
+      name: t('video.live.otherOrg'),
+      depth: 0,
+      total: rest.length,
+      online: rest.filter((v) => v.online).length,
+      vehicles: rest,
+      children: [],
+    })
+  return roots
+})
+
+/** 展开成一行一行渲染；搜索时忽略折叠，匹配的车都露出来 */
+const rows = computed<Row[]>(() => {
+  const out: Row[] = []
+  const searching = !!keyword.value.trim()
+  const walk = (g: OrgGroup) => {
+    out.push({ kind: 'org', group: g })
+    if (collapsed.value.has(g.id) && !searching) return
+    g.children.forEach(walk)
+    g.vehicles.forEach((v) => out.push({ kind: 'vehicle', vehicle: v, depth: g.depth + 1 }))
+  }
+  groups.value.forEach(walk)
+  return out
+})
+
+function toggleOrg(id: string) {
+  const next = new Set(collapsed.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  collapsed.value = next
+}
+
+const activeSource = computed(() => cells.value[activeCell.value])
+
+async function toggle(v: VehicleStatus) {
+  if (expanded.value === v.vehicleId) {
+    expanded.value = null
+    return
+  }
+  expanded.value = v.vehicleId
+  const n = await videoChannelsOf(v.vehicleId)
+  channels.value = Array.from({ length: n }, (_, i) => i + 1)
+}
+
+/** 放进选中的格子；选中的格子在播就放进第一个空格子 */
+function open(v: VehicleStatus, channel: number) {
+  const key = `${v.vehicleId}-${channel}`
+  if (cells.value.some((c) => c?.key === key)) {
+    ElMessage.info(t('video.live.already'))
+    return
+  }
+  const visibleCells = cells.value.slice(0, layout.value)
+  let index = visibleCells[activeCell.value] ? visibleCells.findIndex((c) => !c) : activeCell.value
+  if (index < 0) index = activeCell.value
+  cells.value[index] = {
+    key,
+    title: t('video.channelTitle', { plate: v.plateNo, n: channel }),
+    vehicleId: v.vehicleId,
+    channel,
+    mode: 'live',
+  }
+  activeCell.value = (index + 1) % layout.value
+}
+
+/** 一键打开这辆车的全部通道 */
+async function openAll(v: VehicleStatus) {
+  const n = await videoChannelsOf(v.vehicleId)
+  if (layout.value < n) layout.value = n <= 4 ? 4 : n <= 9 ? 9 : 16
+  closeAll()
+  for (let ch = 1; ch <= Math.min(n, layout.value); ch++) {
+    cells.value[ch - 1] = {
+      key: `${v.vehicleId}-${ch}`,
+      title: t('video.channelTitle', { plate: v.plateNo, n: ch }),
+      vehicleId: v.vehicleId,
+      channel: ch,
+      mode: 'live',
+    }
+  }
+}
+
+function closeAll() {
+  cells.value = cells.value.map(() => null)
+}
+
+/** 切到更少的宫格：多出来的格子关流 */
+function setLayout(n: (typeof LAYOUTS)[number]) {
+  layout.value = n
+  cells.value = cells.value.map((c, i) => (i < n ? c : null))
+  if (activeCell.value >= n) activeCell.value = 0
+}
+
+const layoutModel = computed({ get: () => layout.value, set: setLayout })
+
+async function toggleTalk() {
+  if (talk.active.value) {
+    await talk.stop()
+    return
+  }
+  const s = activeSource.value
+  if (!s?.vehicleId) {
+    ElMessage.warning(t('video.live.pickFirst'))
+    return
+  }
+  await talk
+    .start({ vehicleId: s.vehicleId })
+    .catch(() => ElMessage.error(talk.error.value || t('video.live.talkFailed')))
+}
+
+function applyQuery() {
+  const id = route.query.vehicleId
+  if (typeof id !== 'string' || !id) return
+  const v = realtime.vehicles.get(id)
+  if (v) void openAll(v)
+}
+
+onMounted(async () => {
+  void org.load()
+  await realtime.acquire()
+  applyQuery()
+})
+onActivated(applyQuery)
+onBeforeUnmount(() => realtime.release())
+</script>
+
+<template>
+  <div class="live">
+    <aside class="live__side">
+      <el-input v-model="keyword" :placeholder="t('video.live.search')" clearable size="small">
+        <template #prefix>
+          <el-icon><Search /></el-icon>
+        </template>
+      </el-input>
+      <el-checkbox v-model="onlyOnline" size="small">{{ t('video.live.onlyOnline') }}</el-checkbox>
+      <el-scrollbar class="live__list">
+        <template
+          v-for="row in rows"
+          :key="row.kind === 'org' ? `o${row.group.id}` : `v${row.vehicle.vehicleId}`"
+        >
+          <div
+            v-if="row.kind === 'org'"
+            class="live__row live__org"
+            :style="{ paddingLeft: `${4 + row.group.depth * 14}px` }"
+            :title="t('video.live.orgOnline', { online: row.group.online, total: row.group.total })"
+            @click="toggleOrg(row.group.id)"
+          >
+            <el-icon>
+              <ArrowRight v-if="collapsed.has(row.group.id) && !keyword.trim()" />
+              <ArrowDown v-else />
+            </el-icon>
+            <el-icon class="live__org-icon"><OfficeBuilding /></el-icon>
+            <span class="ellipsis flex-1">{{ row.group.name }}</span>
+            <span class="live__count">{{ row.group.online }}/{{ row.group.total }}</span>
+          </div>
+          <div v-else class="live__vehicle">
+            <div
+              class="live__row"
+              :style="{ paddingLeft: `${4 + row.depth * 14}px` }"
+              @click="toggle(row.vehicle)"
+            >
+              <el-icon>
+                <ArrowDown v-if="expanded === row.vehicle.vehicleId" />
+                <ArrowRight v-else />
+              </el-icon>
+              <span class="status-dot" :class="row.vehicle.online ? 'driving' : 'offline'" />
+              <span class="ellipsis flex-1">{{ row.vehicle.plateNo }}</span>
+              <el-button
+                text
+                size="small"
+                :title="t('video.live.openAll')"
+                @click.stop="openAll(row.vehicle)"
+              >
+                <el-icon><Grid /></el-icon>
+              </el-button>
+            </div>
+            <div v-if="expanded === row.vehicle.vehicleId" class="live__channels">
+              <button
+                v-for="ch in channels"
+                :key="ch"
+                type="button"
+                class="live__channel"
+                @click="open(row.vehicle, ch)"
+              >
+                <el-icon><VideoCamera /></el-icon>
+                {{ t('video.live.channel', { n: ch }) }}
+              </button>
+              <span v-if="!channels.length" class="muted">{{ t('video.live.noChannels') }}</span>
+            </div>
+          </div>
+        </template>
+        <el-empty v-if="!vehicles.length" :description="t('video.live.noVehicles')" :image-size="48" />
+      </el-scrollbar>
+    </aside>
+    <section class="live__main">
+      <div class="live__toolbar">
+        <el-radio-group v-model="layoutModel" size="small">
+          <el-radio-button v-for="n in LAYOUTS" :key="n" :value="n">
+            {{ t('video.live.grid', n) }}
+          </el-radio-button>
+        </el-radio-group>
+        <span class="flex-1" />
+        <el-button
+          v-if="can('video:talk')"
+          size="small"
+          :type="talk.active.value ? 'danger' : 'default'"
+          :loading="talk.connecting.value"
+          @click="toggleTalk"
+        >
+          <el-icon><Microphone /></el-icon>
+          {{ talk.active.value ? t('video.live.stopTalk') : t('video.live.talk') }}
+        </el-button>
+        <el-button size="small" @click="closeAll">
+          <el-icon><CircleClose /></el-icon>
+          {{ t('video.live.closeAll') }}
+        </el-button>
+      </div>
+      <div class="live__grid" :style="{ '--cols': Math.sqrt(layout) }">
+        <VideoCell
+          v-for="i in layout"
+          :key="i"
+          :source="cells[i - 1] ?? null"
+          :active="activeCell === i - 1"
+          @select="activeCell = i - 1"
+          @close="cells[i - 1] = null"
+        />
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped lang="scss">
+.live {
+  display: flex;
+  gap: 10px;
+  height: 100%;
+
+  &__side {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 6px;
+    width: 230px;
+    padding: 10px;
+    background: var(--vh-panel-bg);
+    border: 1px solid var(--vh-border);
+    border-radius: 6px;
+  }
+
+  &__list {
+    flex: 1;
+  }
+
+  &__row {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    height: 30px;
+    padding: 0 4px;
+    font-size: 13px;
+    cursor: pointer;
+    border-radius: 4px;
+
+    &:hover {
+      background: var(--el-fill-color-light);
+    }
+  }
+
+  &__org {
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+  }
+
+  &__org-icon {
+    color: var(--el-color-primary);
+  }
+
+  &__count {
+    font-size: 12px;
+    font-weight: normal;
+    color: var(--el-text-color-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__channels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 4px 4px 8px 22px;
+  }
+
+  &__channel {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    padding: 4px 6px;
+    font-size: 12px;
+    color: var(--el-text-color-regular);
+    cursor: pointer;
+    background: var(--el-fill-color-light);
+    border: 1px solid var(--vh-border);
+    border-radius: 4px;
+
+    &:hover {
+      color: var(--el-color-primary);
+      border-color: var(--el-color-primary-light-5);
+    }
+  }
+
+  &__main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  &__toolbar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  &__grid {
+    display: grid;
+    flex: 1;
+    grid-template-rows: repeat(var(--cols), minmax(0, 1fr));
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    gap: 4px;
+    min-height: 0;
+  }
+}
+</style>
