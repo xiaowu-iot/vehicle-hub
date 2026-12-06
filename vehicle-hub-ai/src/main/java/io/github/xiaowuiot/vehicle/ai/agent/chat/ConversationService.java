@@ -27,6 +27,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 会话与消息的存取。历史回放给模型时只取最近若干条，并且从一条用户消息开始（不能从半截工具调用开始）。
@@ -105,10 +106,14 @@ public class ConversationService {
         return recent.subList(first, recent.size()).stream().map(this::toChat).toList();
     }
 
-    /** 一轮结束后保存：用户消息 + 本轮产生的消息，更新统计。 */
+    /**
+     * 一轮结束后保存：用户消息 + 本轮产生的消息，更新统计。
+     *
+     * @param actionIds 工具调用 ID → 生成的待确认动作 ID，记在对应的工具结果上，打开历史会话时据此还原确认卡片
+     */
     @Transactional
     public void append(long conversationId, String userText, String contextNote, List<ChatMessage> produced,
-                       TokenUsage usage) {
+                       Map<String, Long> actionIds, TokenUsage usage) {
         AiConversation c = conversations.findById(conversationId)
                 .orElseThrow(() -> new BizException(AiError.CONVERSATION_NOT_FOUND));
         int seq = c.getMessageCount();
@@ -119,7 +124,11 @@ public class ConversationService {
         user.setContextNote(contextNote);
         rows.add(user);
         for (ChatMessage m : produced) {
-            rows.add(toRow(m));
+            AiMessage row = toRow(m);
+            if (m instanceof ChatMessage.ToolResult t) {
+                row.setActionId(actionIds.get(t.callId()));
+            }
+            rows.add(row);
         }
         for (AiMessage row : rows) {
             row.setConversationId(conversationId);

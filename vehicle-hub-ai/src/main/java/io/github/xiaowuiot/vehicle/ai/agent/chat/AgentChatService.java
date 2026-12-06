@@ -91,7 +91,7 @@ public class AgentChatService {
             AgentOutcome outcome = runner.run(new AgentRunner.Task(AgentPrompts.system(), history,
                             ChatMessage.User.text(note + "\n" + message), ToolRegistry.specs(registry.usable(ctx)), ctx),
                     event -> send(emitter, event, clientGone));
-            conversations.append(id, message, note, outcome.produced(), outcome.usage());
+            conversations.append(id, message, note, outcome.produced(), outcome.actionIds(), outcome.usage());
             log.info("助手会话 {}（{}）一轮结束：{}，{} 步，token {}/{}", id, user.username(), outcome.stop(),
                     outcome.steps(), outcome.usage().input(), outcome.usage().output());
         } catch (RuntimeException e) {

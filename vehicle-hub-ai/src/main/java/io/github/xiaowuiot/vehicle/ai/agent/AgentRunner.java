@@ -18,7 +18,9 @@ import lombok.extern.slf4j.Slf4j;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -54,7 +56,7 @@ public final class AgentRunner {
         List<ChatMessage> messages = new ArrayList<>(task.history());
         messages.add(task.input());
         List<ChatMessage> produced = new ArrayList<>();
-        List<Long> actionIds = new ArrayList<>();
+        Map<String, Long> actionIds = new LinkedHashMap<>();
         TokenUsage usage = TokenUsage.ZERO;
         Instant deadline = clock.instant().plus(config.getTimeout());
         int maxSteps = Math.max(1, config.getMaxSteps());
@@ -113,7 +115,7 @@ public final class AgentRunner {
                 sink.accept(new AgentEvent.ToolStarted(step, call.id(), call.name(), call.arguments()));
                 Invocation inv = tools.execute(call, task.context());
                 if (inv.action() != null) {
-                    actionIds.add(inv.action().id());
+                    actionIds.put(call.id(), inv.action().id());
                 }
                 sink.accept(new AgentEvent.ToolFinished(step, call.id(), call.name(), inv.outcome().name(), inv.summary(),
                         inv.action(), inv.durationMs()));
@@ -130,13 +132,13 @@ public final class AgentRunner {
 
     /** 循环被框架叫停时补一条助手消息，下次打开会话能看到停在哪、为什么停。 */
     private static AgentOutcome notice(AgentOutcome.Stop stop, String text, int steps, TokenUsage usage,
-                                       List<ChatMessage> produced, List<Long> actionIds, Consumer<AgentEvent> sink) {
+                                       List<ChatMessage> produced, Map<String, Long> actionIds, Consumer<AgentEvent> sink) {
         produced.add(ChatMessage.Assistant.text(text));
         return outcome(stop, text, steps, usage, produced, actionIds, sink);
     }
 
     private static AgentOutcome outcome(AgentOutcome.Stop stop, String text, int steps, TokenUsage usage,
-                                        List<ChatMessage> produced, List<Long> actionIds, Consumer<AgentEvent> sink) {
+                                        List<ChatMessage> produced, Map<String, Long> actionIds, Consumer<AgentEvent> sink) {
         sink.accept(new AgentEvent.Finished(stop.name(), text, steps, usage.input(), usage.output()));
         return new AgentOutcome(stop, text, steps, usage, produced, actionIds, 0, null);
     }

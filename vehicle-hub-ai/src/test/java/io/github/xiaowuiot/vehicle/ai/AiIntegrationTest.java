@@ -119,6 +119,42 @@ class AiIntegrationTest extends AiIntegrationTestSupport {
     }
 
     @Test
+    void historyKeepsPendingActionOfWriteTool() throws Exception {
+        String token = admin();
+        Object[] car = vehicleWithTerminal(token);
+        model.script.add(r -> FakeChatClient.toolCall("call_w", "send_text",
+                JsonNodeFactory.instance.objectNode().put("terminalId", (String) car[1]).put("text", "请靠边停车")));
+        model.script.add(r -> FakeChatClient.text("已生成下发文本的待确认动作，请在卡片上确认。"));
+
+        MvcResult result = mvc.perform(post("/api/v1/ai/chat").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).accept(MediaType.TEXT_EVENT_STREAM)
+                .content(json.writeValueAsString(Map.of("message", "给这辆车发条文本，让司机靠边停车")))).andReturn();
+        result.getAsyncResult(20_000);
+        String sse = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        long conversationId = json.readTree(sse.lines().filter(l -> l.startsWith("data:") && l.contains("conversationId"))
+                .findFirst().orElseThrow().substring(5)).get("conversationId").asLong();
+
+        // 重新打开会话：工具结果上带着动作 ID，前端据此还原确认卡片
+        JsonNode history = call(HttpMethod.GET, "/api/v1/ai/conversations/" + conversationId + "/messages", token, null, 200);
+        JsonNode tool = null;
+        for (JsonNode m : history.get("data")) {
+            if ("TOOL".equals(m.get("role").asString())) {
+                tool = m;
+            }
+        }
+        assertThat(tool).isNotNull();
+        assertThat(tool.get("actionId").isNull()).isFalse();
+        String actionId = tool.get("actionId").asString();
+        JsonNode action = call(HttpMethod.GET, "/api/v1/ai/actions/" + actionId, token, null, 200);
+        assertThat(action.at("/data/tool").asString()).isEqualTo("send_text");
+        assertThat(action.at("/data/status").asString()).isEqualTo("PENDING");
+        // 助手消息和只读工具的结果不挂动作
+        assertThat(history.get("data")).filteredOn(m -> !"TOOL".equals(m.get("role").asString()))
+                .allSatisfy(m -> assertThat(m.get("actionId") == null || m.get("actionId").isNull()).isTrue());
+        assertThat(gateway.sent).isEmpty();
+    }
+
+    @Test
     void writeToolOnlyCreatesPendingActionAndConfirmRechecksPermission() throws Exception {
         String token = admin();
         Object[] car = vehicleWithTerminal(token);
