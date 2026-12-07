@@ -6,6 +6,7 @@ import { videoApi } from '@/api/video'
 import { gbVideoApi } from '@/api/gb28181'
 import { useFlvPlayer } from '@/composables/useFlvPlayer'
 import type { CellSource, GbCellSource, PlayView, StreamType } from '@/types/video'
+import { wsUrl } from '@/utils/url'
 
 /**
  * 一个视频格子：负责一路流的完整生命周期——请求拉流（终端第一次被看时平台下发 0x9101）、
@@ -27,7 +28,7 @@ async function start(source: CellSource) {
   if (source.mode === 'playback') {
     if (!source.playView) return
     view.value = source.playView
-    player.play(source.playView.url, source.playView.audioUrl)
+    player.play(liveUrl(source.playView), source.playView.audioUrl)
     return
   }
   if (source.gb) {
@@ -49,13 +50,18 @@ async function start(source: CellSource) {
       return
     }
     view.value = v
-    player.play(v.url, v.audioUrl)
+    player.play(liveUrl(v), v.audioUrl)
   } catch {
     player.state.value = 'error'
     player.error.value = t('video.cell.pullFailed')
   } finally {
     requesting.value = false
   }
+}
+
+/** 有 WS-FLV 就用它：多画面时 HTTP-FLV 会被浏览器的每主机连接上限卡住排队 */
+function liveUrl(v: PlayView): string {
+  return v.wsUrl ? wsUrl(v.wsUrl) : v.url
 }
 
 async function startGb(source: CellSource, gb: GbCellSource) {

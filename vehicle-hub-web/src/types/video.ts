@@ -57,6 +57,8 @@ export interface PlayView {
   channel: number
   purpose: string
   url: string
+  /** 同一路视频的 WS-FLV 地址：多画面时优先用它，不占浏览器对同一主机的 HTTP 连接名额；为空时用 url */
+  wsUrl: string | null
   audioUrl: string | null
   token: string
   expiresAt: Instant

@@ -7,7 +7,7 @@ import { backendUrl } from '@/utils/url'
 export type PlayerState = 'idle' | 'loading' | 'playing' | 'error'
 
 /**
- * HTTP-FLV 播放（mpegts.js）+ 随路声音（单独的 .audio 流，WebAudio 播放）。
+ * FLV 播放（mpegts.js，http:// 或 ws:// 地址都行）+ 随路声音（单独的 .audio 流，WebAudio 播放，取消静音时才连）。
  *
  * 1078 码流只转封装不转码；浏览器的声音不走 FLV（终端多是 G.711 / ADPCM，浏览器不认），
  * 由媒体服务解成 PCM 单独推。stop() 和组件卸载时销毁播放器、断开声音流。
@@ -19,6 +19,8 @@ export function useFlvPlayer(video: Ref<HTMLVideoElement | undefined>) {
   const player = shallowRef<mpegts.Player | null>(null)
   let audio: ChunkAudioPlayer | null = null
   let audioAbort: AbortController | null = null
+  /** 当前视频的声音地址，取消静音时才去连 */
+  let pendingAudio: string | null = null
   let stallTimer: ReturnType<typeof setInterval> | undefined
 
   function play(url: string, audioUrl?: string | null): void {
@@ -60,7 +62,10 @@ export function useFlvPlayer(video: Ref<HTMLVideoElement | undefined>) {
     void Promise.resolve(p.play()).catch(() => undefined)
     player.value = p
     watchStall()
-    if (audioUrl) startAudio(audioUrl)
+    // 声音流是另一条一直不结束的请求，静音时不连：浏览器对同一主机最多 6 个 HTTP/1.1 连接，
+    // 多画面时每格都连声音会把视频挤到排队里（排到时令牌过期、流已被判成没人看）
+    pendingAudio = audioUrl ?? null
+    if (pendingAudio && !muted.value) startAudio(pendingAudio)
   }
 
   /** 后台标签页回来后缓冲会堆很多，跳到最新位置保持实时 */
@@ -94,19 +99,29 @@ export function useFlvPlayer(video: Ref<HTMLVideoElement | undefined>) {
     })()
   }
 
-  /** 浏览器要求用户手势后才能出声，取消静音时 resume */
-  function setMuted(m: boolean): void {
-    muted.value = m
-    audio?.setMuted(m)
-    if (!m) void audio?.resume()
-  }
-
-  function stop(): void {
-    clearInterval(stallTimer)
+  function stopAudio(): void {
     audioAbort?.abort()
     audioAbort = null
     audio?.close()
     audio = null
+  }
+
+  /** 取消静音时才连声音流，静音时断开；浏览器要求用户手势后才能出声，取消静音时 resume */
+  function setMuted(m: boolean): void {
+    muted.value = m
+    if (m) {
+      stopAudio()
+      return
+    }
+    if (!audio && pendingAudio && player.value) startAudio(pendingAudio)
+    audio?.setMuted(false)
+    void audio?.resume()
+  }
+
+  function stop(): void {
+    clearInterval(stallTimer)
+    stopAudio()
+    pendingAudio = null
     const p = player.value
     if (p) {
       try {

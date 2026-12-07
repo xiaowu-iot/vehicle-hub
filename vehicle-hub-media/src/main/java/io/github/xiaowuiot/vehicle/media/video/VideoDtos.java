@@ -73,12 +73,14 @@ public final class VideoDtos {
      * 播放信息。
      *
      * @param url       FLV 地址（对讲时是 WebSocket 地址），带令牌；相对路径表示和页面同源
+     * @param wsUrl     同一路视频的 WS-FLV 地址（多画面时不占浏览器的 HTTP 连接名额），不提供时为空；对讲时为空
      * @param audioUrl  随路声音地址，没有声音为空
      * @param expiresAt 令牌过期时间（只在建立连接时校验，看到一半过期不会断）
      * @param streaming 终端已经在推（多人共用时为 true，可以秒开）
      * @param relay     开启 RTMP 转推时流媒体服务器上的播放地址
      */
-    public record PlayView(String streamId, String terminalId, int channel, String purpose, String url, String audioUrl,
+    public record PlayView(String streamId, String terminalId, int channel, String purpose, String url, String wsUrl,
+                           String audioUrl,
                            String token, Instant expiresAt, boolean streaming, MediaInfo media,
                            RtmpRelayListener.RelayUrls relay) {
     }

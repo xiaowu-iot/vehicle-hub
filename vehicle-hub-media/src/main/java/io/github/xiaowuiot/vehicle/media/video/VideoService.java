@@ -174,13 +174,14 @@ public class VideoService {
         boolean talk = scope == PlayTokenService.Scope.TALK;
         boolean audio = hasAudio(s.spec());
         String url = talk ? urls.talk(id, token.token()) : urls.flv(id, token.token());
+        String wsUrl = talk ? null : urls.wsFlv(id, token.token());
         String audioUrl = !talk && audio ? urls.audio(id, token.token()) : null;
         var media = new MediaInfo(blankToNull(s.media().payload()), blankToNull(s.media().audioPayload()),
                 streamTypeOf(s.spec()), audio);
         log.info("{} {}：{}（{}）", guard.currentUser().map(u -> u.username()).orElse("-"),
                 opened.created() ? "打开" : "加入", id, spec.purpose());
-        return new PlayView(id.toString(), id.terminalId(), id.channel(), spec.purpose(), url, audioUrl, token.token(),
-                token.expiresAt(), streaming, media,
+        return new PlayView(id.toString(), id.terminalId(), id.channel(), spec.purpose(), url, wsUrl, audioUrl,
+                token.token(), token.expiresAt(), streaming, media,
                 talk ? null : relay.map(r -> r.urls(id)).filter(u -> u.flv() != null || u.hls() != null || u.webrtc() != null)
                         .orElse(null));
     }
