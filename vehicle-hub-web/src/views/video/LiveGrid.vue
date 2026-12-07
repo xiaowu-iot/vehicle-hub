@@ -172,7 +172,15 @@ function place(source: CellSource) {
   activeCell.value = (index + 1) % layout.value
 }
 
-/** 一键打开这辆车的全部通道（1078 通道在前，国标通道接在后面） */
+/** 能装下 n 路的最小宫格 */
+function layoutFor(n: number): (typeof LAYOUTS)[number] {
+  return LAYOUTS.find((l) => l >= n) ?? 16
+}
+
+/**
+ * 一键打开这辆车的全部通道（1078 通道在前，国标通道接在后面）。
+ * 从第一个空格子往后填，已经在播的通道不重复打开，格子不够就放大宫格；16 格也装不下时清空重排。
+ */
 async function openAll(v: VehicleStatus) {
   const [n, gb] = await Promise.all([videoChannelsOf(v.vehicleId), gbChannelsOf(v.vehicleId)])
   const sources: CellSource[] = [
@@ -185,10 +193,26 @@ async function openAll(v: VehicleStatus) {
     })),
     ...gb.map((ch) => gbSource(v, ch)),
   ]
-  const total = sources.length
-  if (layout.value < total) layout.value = total <= 4 ? 4 : total <= 9 ? 9 : 16
-  closeAll()
-  sources.slice(0, layout.value).forEach((s, i) => (cells.value[i] = s))
+  const fresh = sources.filter((s) => !cells.value.some((c) => c?.key === s.key))
+  if (!fresh.length) {
+    if (sources.length) ElMessage.info(t('video.live.already'))
+    return
+  }
+  const occupied = cells.value.filter((c) => c).length
+  if (occupied + fresh.length > 16) {
+    closeAll()
+    layout.value = layoutFor(Math.max(layout.value, sources.length))
+    sources.slice(0, layout.value).forEach((s, i) => (cells.value[i] = s))
+    activeCell.value = 0
+    return
+  }
+  layout.value = layoutFor(Math.max(layout.value, occupied + fresh.length))
+  let last = -1
+  for (const s of fresh) {
+    last = cells.value.findIndex((c, i) => !c && i < layout.value)
+    cells.value[last] = s
+  }
+  activeCell.value = (last + 1) % layout.value
 }
 
 function closeAll() {
