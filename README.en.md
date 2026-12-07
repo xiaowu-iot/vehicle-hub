@@ -47,6 +47,7 @@ java -jar vehicle-hub-server/target/vehicle-hub.jar
 - Open <http://localhost:8086>. The initial password of `admin` is printed once in the first startup log.
 - Point your terminals at this host, port `7808`. Unregistered terminals are registered automatically by default; they can also be held in "Registration review" or rejected.
 - Set `vh.public-host` to an address the terminals can reach: it is sent to terminals for active safety attachments and video streaming.
+- No terminals at hand? Use the companion simulator [Wusim](#companion-tools) to bring JT/T 808 terminals and GB/T 32960 EVs online in bulk.
 - Embedded H2 is used by default with data in `./data`. For production use MySQL 8, see [config/application.yml.example](config/application.yml.example).
 
 ### Docker
@@ -91,6 +92,15 @@ The platform contains no industry-specific business logic. Industry systems conn
 | v0.1.0 | 2026-12-05 | First release: 808 / 1078 / 809 / active safety / 19056 / 32960 / HJ 1239 access, live monitoring, tracks, alarms, video, monitoring screen, data push, terminal operations, AI and agents, Chinese and English |
 
 APIs may change before 1.0; check the release notes before upgrading.
+
+## Companion tools
+
+**[Wusim vehicle device simulator](https://wusim.xiaowuiot.com)**: an open-source, cross-platform (Windows / Linux) desktop tool for testing the platform without real hardware.
+
+- Brings thousands of JT/T 808 (2011 / 2013 / 2019) terminals and GB/T 32960 EVs online, driving real roads and raising alarms on cue (speeding, fatigue, emergency, blind-area backfill…)
+- Packet workbench: pick a message to build it, paste one to parse it; answer platform commands with failures, no reply or delays to test error handling
+- Source: GitHub <https://github.com/xiaowu-iot/wusim> · Gitee <https://gitee.com/xiaowu-iot/wusim>
+- Download: [GitHub Releases](https://github.com/xiaowu-iot/wusim/releases/latest) · [User guide](https://wusim.xiaowuiot.com/guide-en.html)
 
 ## Docs
 

@@ -47,6 +47,7 @@ java -jar vehicle-hub-server/target/vehicle-hub.jar
 - 浏览器打开 <http://localhost:8086>，管理员 `admin` 的初始密码在首次启动日志里（只打印一次）。
 - 把终端的服务器地址设为本机 IP、端口 `7808`。未登记的终端默认自动建档，也可配置为进入「注册审核」或直接拒绝。
 - 终端能访问到的本机地址填在 `vh.public-host`：主动安全附件和视频推流地址会按它下发给终端。
+- 手边没有终端：用配套的车辆设备模拟器 [Wusim](#配套工具) 批量模拟 808 终端和 32960 新能源车连上来。
 - 默认使用内置 H2，数据在 `./data`。生产环境改用 MySQL 8，参考 [config/application.yml.example](config/application.yml.example)。
 
 ### Docker
@@ -91,6 +92,15 @@ docker compose -f docker/compose.yaml --profile media up -d   # 再加 ZLMediaKi
 | v0.1.0 | 2026-12-05 | 首个版本：808 / 1078 / 809 / 主动安全 / 19056 / 32960 / HJ 1239 接入，实时监控、轨迹、报警、视频、监控大屏、数据推送、终端运维、AI 与 Agent、中英文双语 |
 
 1.0 之前接口可能调整，升级前请查看对应版本说明。
+
+## 配套工具
+
+**[Wusim 车辆设备模拟器](https://wusim.xiaowuiot.com)**：开源、跨平台（Windows / Linux）的桌面工具，不用真机就能测平台。
+
+- 批量生成上千台 JT/T 808（2011 / 2013 / 2019）终端和 GB/T 32960 新能源车，沿真实道路行驶，按场景报警（超速、疲劳、紧急报警、盲区补传……）
+- 报文工作台：选消息出报文、粘贴即解析；平台下发的指令可以故意回失败、不回、延迟，专测平台的异常处理
+- 源码：GitHub <https://github.com/xiaowu-iot/wusim> · Gitee <https://gitee.com/xiaowu-iot/wusim>
+- 下载：[GitHub Releases](https://github.com/xiaowu-iot/wusim/releases/latest) · [使用文档](https://wusim.xiaowuiot.com/guide.html)
 
 ## 文档
 
