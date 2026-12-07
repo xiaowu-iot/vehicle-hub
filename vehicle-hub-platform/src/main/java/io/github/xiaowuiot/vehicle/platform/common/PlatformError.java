@@ -41,6 +41,7 @@ public enum PlatformError implements ErrorCode {
     REGISTRATION_HANDLED(20208, "该注册申请已处理", 409),
     IMPORT_INVALID(20209, "导入文件格式不正确", 400),
     SENSOR_TEMPLATE_INVALID(20210, "传感器模板定义不正确", 400),
+    GB_DEVICE_EXISTS(20211, "国标设备编码已存在", 409),
 
     // 轨迹 / 指令 203xx
     TRACK_SPAN_TOO_LARGE(20301, "查询时间跨度过大", 400),

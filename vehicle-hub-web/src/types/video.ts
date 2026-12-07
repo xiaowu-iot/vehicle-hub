@@ -118,4 +118,15 @@ export interface CellSource {
   /** live：实时；playback：回放（父组件先调回放接口拿到 PlayView） */
   mode: 'live' | 'playback'
   playView?: PlayView
+  /** 国标通道：经 ZLMediaKit 播放（没有主子码流、随路声音） */
+  gb?: GbCellSource
+}
+
+export interface GbCellSource {
+  deviceId: string
+  channelId: string
+  /** 通道记录 ID（云台控制用） */
+  channelRowId: Id
+  /** 能控云台 */
+  ptz: boolean
 }

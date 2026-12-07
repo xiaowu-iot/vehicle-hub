@@ -44,6 +44,8 @@ services:
       - "7812:7812"   # JT/T 809 从链路
       - "7814:7814"   # GB/T 32960
       - "7815:7815"   # HJ 1239
+      - "5060:5060/udp"   # GB/T 28181 SIP
+      - "5060:5060/tcp"
     volumes:
       - vh-data:/app/data
       - vh-logs:/app/logs
@@ -54,6 +56,8 @@ services:
   #   接口地址 http://zlmediakit:80   推流模板 rtmp://zlmediakit:1935/{app}/{stream}   平台地址 http://vehicle-hub:8086
   # 接口密钥：首次启动时 ZLMediaKit 会生成随机密钥写进 config.ini，用下面的命令查看
   #   docker compose -f docker/compose.yaml exec zlmediakit grep '^secret' /opt/media/conf/config.ini
+  # 国标设备点播也靠它收流：每路点播开一个 RTP 端口，从 rtp_proxy.port_range 里分配。下面只映射了 30000-30199，
+  # 要把 config.ini 里的 port_range 改成同样的范围（见 docs/gb28181.md），再在「国标接入」里把设备推流地址填成本机公网 IP。
   zlmediakit:
     profiles: ["media"]
     image: zlmediakit/zlmediakit:master
@@ -64,6 +68,8 @@ services:
       - "554:554"         # RTSP
       - "8000:8000/udp"   # WebRTC 媒体
       - "8000:8000/tcp"
+      - "30000-30199:30000-30199/udp"   # GB/T 28181 收流（rtp_proxy.port_range）
+      - "30000-30199:30000-30199/tcp"
     volumes:
       # 保存 config.ini：随机生成的接口密钥、平台写入的回调配置，重建容器后还在
       - zlm-conf:/opt/media/conf

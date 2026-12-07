@@ -8,11 +8,14 @@ import { useOrgStore } from '@/stores/org'
 import { useTalk } from '@/composables/useTalk'
 import { usePermission } from '@/composables/usePermission'
 import { videoChannelsOf } from '@/composables/useVideoChannels'
+import { gbChannelApi } from '@/api/gb28181'
 import type { Id } from '@/types/common'
+import type { GbChannelView } from '@/types/gb28181'
 import type { CellSource } from '@/types/video'
 import type { VehicleStatus } from '@/types/monitor'
 import type { OrgNode } from '@/types/system'
 import VideoCell from '@/components/video/VideoCell.vue'
+import PtzPanel from '@/components/video/PtzPanel.vue'
 
 const LAYOUTS = [1, 4, 9, 16] as const
 
@@ -30,6 +33,8 @@ const keyword = ref('')
 const onlyOnline = ref(true)
 const expanded = ref<Id | null>(null)
 const channels = shallowRef<number[]>([])
+/** 展开的车辆绑定的国标通道（和 1078 通道并排显示） */
+const gbChannels = shallowRef<GbChannelView[]>([])
 
 const vehicles = computed<VehicleStatus[]>(() => {
   void realtime.version
@@ -117,44 +122,73 @@ async function toggle(v: VehicleStatus) {
     return
   }
   expanded.value = v.vehicleId
-  const n = await videoChannelsOf(v.vehicleId)
+  gbChannels.value = []
+  const [n, gb] = await Promise.all([videoChannelsOf(v.vehicleId), gbChannelsOf(v.vehicleId)])
   channels.value = Array.from({ length: n }, (_, i) => i + 1)
+  gbChannels.value = gb
+}
+
+/** 车辆绑定的国标通道；没有国标模块或没权限时当作没有 */
+function gbChannelsOf(vehicleId: Id): Promise<GbChannelView[]> {
+  return gbChannelApi.ofVehicle(vehicleId).catch(() => [])
+}
+
+function gbSource(v: VehicleStatus, ch: GbChannelView): CellSource {
+  return {
+    key: `${v.vehicleId}-gb-${ch.deviceId}-${ch.channelId}`,
+    title: `${v.plateNo} ${ch.name || ch.channelId}`,
+    vehicleId: v.vehicleId,
+    channel: 0,
+    mode: 'live',
+    gb: { deviceId: ch.deviceId, channelId: ch.channelId, channelRowId: ch.id, ptz: ch.ptz },
+  }
+}
+
+/** 国标通道放进选中的格子，规则同 1078 通道 */
+function openGb(v: VehicleStatus, ch: GbChannelView) {
+  place(gbSource(v, ch))
 }
 
 /** 放进选中的格子；选中的格子在播就放进第一个空格子 */
 function open(v: VehicleStatus, channel: number) {
-  const key = `${v.vehicleId}-${channel}`
-  if (cells.value.some((c) => c?.key === key)) {
+  place({
+    key: `${v.vehicleId}-${channel}`,
+    title: t('video.channelTitle', { plate: v.plateNo, n: channel }),
+    vehicleId: v.vehicleId,
+    channel,
+    mode: 'live',
+  })
+}
+
+function place(source: CellSource) {
+  if (cells.value.some((c) => c?.key === source.key)) {
     ElMessage.info(t('video.live.already'))
     return
   }
   const visibleCells = cells.value.slice(0, layout.value)
   let index = visibleCells[activeCell.value] ? visibleCells.findIndex((c) => !c) : activeCell.value
   if (index < 0) index = activeCell.value
-  cells.value[index] = {
-    key,
-    title: t('video.channelTitle', { plate: v.plateNo, n: channel }),
-    vehicleId: v.vehicleId,
-    channel,
-    mode: 'live',
-  }
+  cells.value[index] = source
   activeCell.value = (index + 1) % layout.value
 }
 
-/** 一键打开这辆车的全部通道 */
+/** 一键打开这辆车的全部通道（1078 通道在前，国标通道接在后面） */
 async function openAll(v: VehicleStatus) {
-  const n = await videoChannelsOf(v.vehicleId)
-  if (layout.value < n) layout.value = n <= 4 ? 4 : n <= 9 ? 9 : 16
-  closeAll()
-  for (let ch = 1; ch <= Math.min(n, layout.value); ch++) {
-    cells.value[ch - 1] = {
-      key: `${v.vehicleId}-${ch}`,
-      title: t('video.channelTitle', { plate: v.plateNo, n: ch }),
+  const [n, gb] = await Promise.all([videoChannelsOf(v.vehicleId), gbChannelsOf(v.vehicleId)])
+  const sources: CellSource[] = [
+    ...Array.from({ length: n }, (_, i) => ({
+      key: `${v.vehicleId}-${i + 1}`,
+      title: t('video.channelTitle', { plate: v.plateNo, n: i + 1 }),
       vehicleId: v.vehicleId,
-      channel: ch,
-      mode: 'live',
-    }
-  }
+      channel: i + 1,
+      mode: 'live' as const,
+    })),
+    ...gb.map((ch) => gbSource(v, ch)),
+  ]
+  const total = sources.length
+  if (layout.value < total) layout.value = total <= 4 ? 4 : total <= 9 ? 9 : 16
+  closeAll()
+  sources.slice(0, layout.value).forEach((s, i) => (cells.value[i] = s))
 }
 
 function closeAll() {
@@ -262,12 +296,32 @@ onBeforeUnmount(() => realtime.release())
                 <el-icon><VideoCamera /></el-icon>
                 {{ t('video.live.channel', { n: ch }) }}
               </button>
-              <span v-if="!channels.length" class="muted">{{ t('video.live.noChannels') }}</span>
+              <button
+                v-for="gb in gbChannels"
+                :key="gb.id"
+                type="button"
+                class="live__channel live__channel--gb"
+                :class="{ offline: !gb.online }"
+                :title="`${t('video.live.gbChannel')} ${gb.channelId}`"
+                @click="openGb(row.vehicle, gb)"
+              >
+                <el-icon><Camera /></el-icon>
+                <span class="ellipsis">{{ gb.name || gb.channelId }}</span>
+              </button>
+              <span v-if="!channels.length && !gbChannels.length" class="muted">
+                {{ t('video.live.noChannels') }}
+              </span>
             </div>
           </div>
         </template>
         <el-empty v-if="!vehicles.length" :description="t('video.live.noVehicles')" :image-size="48" />
       </el-scrollbar>
+      <PtzPanel
+        v-if="activeSource?.gb?.ptz"
+        :key="activeSource.key"
+        :channel-id="activeSource.gb.channelRowId"
+        :title="t('video.ptz.titleOf', { name: activeSource.title })"
+      />
     </aside>
     <section class="live__main">
       <div class="live__toolbar">
@@ -381,6 +435,15 @@ onBeforeUnmount(() => realtime.release())
     &:hover {
       color: var(--el-color-primary);
       border-color: var(--el-color-primary-light-5);
+    }
+
+    &--gb {
+      min-width: 0;
+      border-style: dashed;
+    }
+
+    &.offline {
+      color: var(--el-text-color-placeholder);
     }
   }
 

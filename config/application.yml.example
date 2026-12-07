@@ -26,6 +26,16 @@ vh:
     hj1239:
       enabled: true
       port: 7815
+    # GB/T 28181（车载云台、球机、NVR）。后台「系统管理 → 国标接入」里改过的以页面为准
+    gb28181:
+      enabled: true
+      server-id: "34020000002000000001"
+      domain: "3402000000"
+      port: 5060
+      # 设备没有单独密码时用的注册密码，生产环境务必改掉
+      default-password: "12345678"
+      # 未登记的设备凭默认密码自动登记；关掉后只认「国标设备」里录好的
+      auto-register: true
 
   media:
     port: 7810

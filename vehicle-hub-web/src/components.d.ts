@@ -101,6 +101,7 @@ declare module 'vue' {
     ParamField: typeof import('./components/terminal-ops/ParamField.vue')['default']
     ParamsPanel: typeof import('./components/terminal-ops/ParamsPanel.vue')['default']
     PlateTag: typeof import('./components/common/PlateTag.vue')['default']
+    PtzPanel: typeof import('./components/video/PtzPanel.vue')['default']
     RawMessageDialog: typeof import('./components/monitor/RawMessageDialog.vue')['default']
     RawParams: typeof import('./components/terminal-ops/RawParams.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']

@@ -72,6 +72,9 @@ public class MediaProperties {
 
     private Forward forward = new Forward();
 
+    /** GB/T 28181 点播（收流交给 ZLMediaKit，连接参数和视频转发共用） */
+    private Gb28181 gb28181 = new Gb28181();
+
     @Data
     public static class Talk {
         /** 是否允许双向对讲。 */
@@ -138,5 +141,24 @@ public class MediaProperties {
         private Duration grace = Duration.ofSeconds(30);
         /** 播放地址里令牌的有效期，只在建立播放连接时校验。 */
         private Duration tokenTtl = Duration.ofHours(1);
+    }
+
+    /**
+     * 国标点播。ZLMediaKit 的接口地址、密钥、回调密钥、对外地址、宽限期、令牌有效期都和视频转发共用；
+     * 收流地址、传输方式页面「国标接入」里改过的以页面为准（系统设置 {@code gb28181.*}）。
+     */
+    @Data
+    public static class Gb28181 {
+        private boolean enabled = true;
+        /** 设备推流的目标地址（ZLMediaKit 对设备可达的地址，NAT 后面填公网地址），写进 SDP；空表示用 vh.public-host */
+        private String mediaIp = "";
+        /** 推流方式：UDP 或 TCP_PASSIVE（设备主动连 ZLMediaKit 推流） */
+        private String streamTransport = "UDP";
+        /** 国标流在 ZLMediaKit 上的应用名 */
+        private String app = "rtp";
+        /** 生成 SSRC 用的 SIP 域（取第 4~8 位），和接入的 SIP 域一致即可 */
+        private String domain = "3402000000";
+        /** 从发 INVITE 到 ZLMediaKit 上出画面最多等多久，之后再加宽限期 */
+        private Duration startupTimeout = Duration.ofSeconds(20);
     }
 }

@@ -15,6 +15,8 @@ import io.github.xiaowuiot.vehicle.core.model.Position;
 import io.github.xiaowuiot.vehicle.core.security.AccessGuard;
 import io.github.xiaowuiot.vehicle.core.video.VideoForwarding;
 import io.github.xiaowuiot.vehicle.platform.PlatformProperties;
+import io.github.xiaowuiot.vehicle.platform.gb28181.GbDeviceService;
+import io.github.xiaowuiot.vehicle.core.i18n.Messages;
 import io.github.xiaowuiot.vehicle.platform.alarm.AlarmService;
 import io.github.xiaowuiot.vehicle.platform.audit.Audited;
 import io.github.xiaowuiot.vehicle.platform.command.CommandJson;
@@ -85,6 +87,7 @@ public class OpenApiController {
     private final DeviceDirectory deviceDirectory;
     /** 视频转发在媒体模块，本节点没启用媒体角色时没有 */
     private final ObjectProvider<VideoForwarding> videoForwarding;
+    private final GbDeviceService gbDevices;
 
     public record OpenVehicle(long id, String plateNo, int plateColor, String vin, String vehicleType, long orgId,
                               List<String> terminalIds) {
@@ -195,14 +198,17 @@ public class OpenApiController {
     @Operation(summary = "视频播放地址（转发给第三方）", description = """
             返回流媒体服务器（ZLMediaKit）上这一路实时视频的播放地址，格式由后台「视频转发」设置决定（flv、hls、rtsp、
             rtmp、webrtc 等），地址带令牌和有效期。签发地址不会开流：第三方打开地址时平台才让终端推流，没人看后自动停，
-            所以不需要单独的停止、保活接口。vehicleId 和 terminalId 二选一（vehicleId 优先）。""")
+            所以不需要单独的停止、保活接口。vehicleId 和 terminalId 二选一（vehicleId 优先）。
+            国标通道：填 gbChannelId（通道编码），gbDeviceId（设备编码）可选，不填时按通道编码找设备；这时 channel 不用填。""")
     @Audited(module = "openapi", action = "开放接口获取视频地址",
-            target = "#result.data().terminalId() + ' ' + #result.data().channel()")
+            target = "#result.data().terminalId() + ' ' + (#result.data().channelId() ?: #result.data().channel())")
     @GetMapping("/video/urls")
     public ApiResponse<VideoForwarding.ForwardPlay> videoUrls(
             @Parameter(description = "车辆 ID，按车辆绑定的主终端") @RequestParam(required = false) Long vehicleId,
             @Parameter(description = "终端号") @RequestParam(required = false) String terminalId,
-            @Parameter(description = "逻辑通道号", example = "1") @RequestParam @Min(1) @Max(255) int channel,
+            @Parameter(description = "逻辑通道号（1078）", example = "1") @RequestParam(required = false) @Min(1) @Max(255) Integer channel,
+            @Parameter(description = "国标通道编码") @RequestParam(required = false) String gbChannelId,
+            @Parameter(description = "国标设备编码") @RequestParam(required = false) String gbDeviceId,
             HttpServletRequest request) {
         // 取地址等于授权第三方让终端推流（耗终端流量），按下发指令同等对待
         if (!OpenApiInterceptor.client(request).canSendCommand()) {
@@ -211,6 +217,17 @@ public class OpenApiController {
         VideoForwarding forwarding = videoForwarding.getIfAvailable();
         if (forwarding == null) {
             throw new BizException(PlatformError.VIDEO_FORWARD_UNAVAILABLE);
+        }
+        if (gbChannelId != null && !gbChannelId.isBlank()) {
+            String ch = gbChannelId.strip();
+            String dev = gbDeviceId != null && !gbDeviceId.isBlank() ? gbDeviceId.strip()
+                    : gbDevices.deviceOfChannel(ch).orElseThrow(() -> BizException.notFound(
+                    Messages.get("platform.entity.gbChannel")));
+            // 设备的数据权限由实现按当前身份再检查一遍（设备编码在终端目录里解析到组织）
+            return ApiResponse.ok(forwarding.issueGb28181(dev, ch));
+        }
+        if (channel == null) {
+            throw BizException.i18n(CommonError.BAD_REQUEST, "platform.openapi.channelRequired");
         }
         String tid;
         if (vehicleId != null) {

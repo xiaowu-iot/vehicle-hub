@@ -23,8 +23,17 @@ class FakeVideoForwarding implements VideoForwarding {
     public ForwardPlay issue(String terminalId, int channel) {
         guard.checkTerminal(terminalId);
         String stream = terminalId + "_" + channel;
-        return new ForwardPlay(terminalId, channel, "live/" + stream,
+        return new ForwardPlay(terminalId, channel, null, "live/" + stream,
                 Map.of("flv", "http://media.test/live/" + stream + ".live.flv?token=t"),
+                Instant.parse("2030-01-01T00:00:00Z"));
+    }
+
+    @Override
+    public ForwardPlay issueGb28181(String deviceId, String channelId) {
+        guard.checkTerminal(deviceId);
+        String stream = deviceId + "_" + channelId;
+        return new ForwardPlay(deviceId, 0, channelId, "rtp/" + stream,
+                Map.of("flv", "http://media.test/rtp/" + stream + ".live.flv?token=t"),
                 Instant.parse("2030-01-01T00:00:00Z"));
     }
 }

@@ -73,6 +73,7 @@ export const menu: MenuEntry[] = [
     children: [
       page('/vehicles', 'vehicles', () => import('@/views/ledger/VehicleView.vue'), 'vehicle:view'),
       page('/terminals', 'terminals', () => import('@/views/ledger/TerminalView.vue'), 'device:view'),
+      page('/gb-devices', 'gb-devices', () => import('@/views/ledger/GbDeviceView.vue'), 'device:view'),
       page(
         '/terminal-models',
         'terminal-models',
@@ -205,6 +206,7 @@ export const menu: MenuEntry[] = [
       page('/users', 'users', () => import('@/views/system/UserView.vue'), 'user:view'),
       page('/roles', 'roles', () => import('@/views/system/RoleView.vue'), ['role:manage', 'user:view']),
       page('/settings', 'settings', () => import('@/views/system/SettingView.vue'), 'setting:manage'),
+      page('/gb28181', 'gb28181', () => import('@/views/system/Gb28181SettingView.vue'), 'setting:manage'),
       page(
         '/platform-monitor',
         'platform-monitor',

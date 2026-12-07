@@ -23,6 +23,8 @@ public class AccessProperties {
 
     private Energy hj1239 = new Energy(7815);
 
+    private Gb28181 gb28181 = new Gb28181();
+
     private RawLog rawLog = new RawLog();
 
     /** 阻塞 IO（多媒体、附件落文件存储）的最大并发；超过时新任务直接失败，终端稍后重传，不在内存里堆积。 */
@@ -109,6 +111,41 @@ public class AccessProperties {
         }
     }
 
+
+    /**
+     * GB/T 28181 SIP 信令服务。服务编码、域、地址、端口在启动时读取（改了要重启）；默认密码、自动接入、
+     * 位置订阅间隔随时生效。页面「国标接入」里改过的以页面为准（系统设置 {@code gb28181.*}）。
+     */
+    @Data
+    public static class Gb28181 {
+        private boolean enabled = true;
+        /** 平台的 20 位 SIP 服务编码 */
+        private String serverId = "34020000002000000001";
+        /** SIP 域（10 位），也是注册鉴权的 realm；空表示取服务编码前 10 位 */
+        private String domain = "3402000000";
+        /** 设备访问平台用的地址，写进 Via、Contact；空表示用 vh.public-host */
+        private String host = "";
+        /** 只监听某个网卡地址，空表示全部 */
+        private String bindAddress;
+        /** UDP 和 TCP 共用的端口 */
+        private int port = 5060;
+        private boolean udp = true;
+        private boolean tcp = true;
+        /** 设备没有单独密码时用的注册密码。空表示没有单独密码的设备一律拒绝 */
+        private String defaultPassword = "12345678";
+        /** 未登记的设备凭默认密码注册成功后自动登记（关掉后只认国标设备页里录好的） */
+        private boolean autoRegister = true;
+        /** 注册挑战要求的摘要算法：MD5 或 SHA-256（设备在应答里声明的算法优先） */
+        private String authAlgorithm = "MD5";
+        /** 多久没有心跳（也没刷新注册）算离线，秒 */
+        private int keepaliveTimeoutSeconds = 180;
+        /** 设备上线后订阅移动位置的上报间隔，秒；0 不订阅 */
+        private int positionInterval = 5;
+        /** 移动位置订阅有效期，秒（到期前自动续订） */
+        private int positionExpires = 3600;
+        /** TCP 的 IO 线程数，0 表示 CPU 核数 × 2 */
+        private int workerThreads;
+    }
     @Data
     public static class RawLog {
         /** 每台终端在内存里保留的上下行报文条数。 */

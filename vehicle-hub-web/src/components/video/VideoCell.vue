@@ -3,12 +3,14 @@ import { onBeforeUnmount, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import { videoApi } from '@/api/video'
+import { gbVideoApi } from '@/api/gb28181'
 import { useFlvPlayer } from '@/composables/useFlvPlayer'
-import type { CellSource, PlayView, StreamType } from '@/types/video'
+import type { CellSource, GbCellSource, PlayView, StreamType } from '@/types/video'
 
 /**
  * 一个视频格子：负责一路流的完整生命周期——请求拉流（终端第一次被看时平台下发 0x9101）、
  * 播放、切码流、关流。关闭和卸载时都会通知后端，最后一个人走了后端就下发 0x9102 关流。
+ * 国标通道直接播 ZLMediaKit 的地址：打开时 ZLMediaKit 回调平台发 INVITE，关掉播放器后它通知平台，宽限期后 BYE。
  */
 const props = defineProps<{ source: CellSource | null; active?: boolean }>()
 const emit = defineEmits<{ close: []; select: [] }>()
@@ -26,6 +28,10 @@ async function start(source: CellSource) {
     if (!source.playView) return
     view.value = source.playView
     player.play(source.playView.url, source.playView.audioUrl)
+    return
+  }
+  if (source.gb) {
+    await startGb(source, source.gb)
     return
   }
   requesting.value = true
@@ -52,6 +58,20 @@ async function start(source: CellSource) {
   }
 }
 
+async function startGb(source: CellSource, gb: GbCellSource) {
+  requesting.value = true
+  try {
+    const v = await gbVideoApi.play(gb.deviceId, gb.channelId)
+    if (props.source?.key !== source.key) return
+    player.play(v.url)
+  } catch {
+    player.state.value = 'error'
+    player.error.value = t('video.cell.pullFailed')
+  } finally {
+    requesting.value = false
+  }
+}
+
 async function release() {
   player.stop()
   const v = view.value
@@ -60,7 +80,7 @@ async function release() {
 }
 
 async function switchStream() {
-  if (!props.source || props.source.mode !== 'live') return
+  if (!props.source || props.source.mode !== 'live' || props.source.gb) return
   streamType.value = streamType.value === 'SUB' ? 'MAIN' : 'SUB'
   ElMessage.info(
     t('video.cell.switched', {
@@ -118,6 +138,9 @@ defineExpose({ view, release })
         <el-tag v-if="source.mode === 'playback'" size="small" type="warning" effect="dark">
           {{ t('video.cell.playback') }}
         </el-tag>
+        <el-tag v-else-if="source.gb" size="small" type="warning" effect="dark" class="cell__stream">
+          {{ t('video.cell.gb28181') }}
+        </el-tag>
         <el-tooltip v-else :content="t('video.cell.switchStreamTip')" placement="bottom">
           <el-tag
             size="small"
@@ -152,7 +175,7 @@ defineExpose({ view, release })
           </el-icon>
         </el-button>
         <el-button
-          v-if="source.mode === 'live'"
+          v-if="source.mode === 'live' && !source.gb"
           text
           size="small"
           :title="t('video.cell.switchStream')"

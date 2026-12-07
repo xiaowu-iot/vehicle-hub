@@ -24,7 +24,8 @@ public enum MediaError implements ErrorCode {
     BAD_STREAM_ID(30009, "流标识格式不正确", 400),
     FORWARD_DISABLED(30010, "视频转发未启用", 503),
     FORWARD_NOT_CONFIGURED(30011, "视频转发还没有配置对外播放地址", 503),
-    ZLM_FAILED(30012, "调用 ZLMediaKit 接口失败", 502);
+    ZLM_FAILED(30012, "调用 ZLMediaKit 接口失败", 502),
+    GB28181_NOT_CONFIGURED(30013, "国标点播需要先在「视频转发」里配置 ZLMediaKit（接口地址、密钥、回调密钥）", 503);
 
     private final int code;
     private final String message;

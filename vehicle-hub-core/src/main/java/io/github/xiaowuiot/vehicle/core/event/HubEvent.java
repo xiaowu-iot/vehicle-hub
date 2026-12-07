@@ -4,6 +4,7 @@ import io.github.xiaowuiot.vehicle.core.command.CommandReply;
 import io.github.xiaowuiot.vehicle.core.device.DeviceRef;
 import io.github.xiaowuiot.vehicle.core.device.DeviceSession;
 import io.github.xiaowuiot.vehicle.core.device.Protocol;
+import io.github.xiaowuiot.vehicle.core.gb28181.GbReport;
 import io.github.xiaowuiot.vehicle.core.model.AlarmInfo;
 import io.github.xiaowuiot.vehicle.core.model.DriverIdentity;
 import io.github.xiaowuiot.vehicle.core.model.Position;
@@ -148,6 +149,22 @@ public sealed interface HubEvent {
 
         public EventType type() {
             return EventType.ENERGY;
+        }
+    }
+
+    /**
+     * GB/T 28181 设备上报（注册、目录、设备信息、挂断点播）。位置走 {@link LocationReported}，上下线走
+     * {@link DeviceConnected} / {@link DeviceDisconnected}，和别的协议一样。
+     *
+     * @param device 终端号为 20 位国标设备编码
+     */
+    record GbDeviceReported(DeviceRef device, GbReport report, Instant occurredAt) implements DeviceEvent {
+        public GbDeviceReported {
+            Objects.requireNonNull(report, "report");
+        }
+
+        public EventType type() {
+            return EventType.GB28181;
         }
     }
 

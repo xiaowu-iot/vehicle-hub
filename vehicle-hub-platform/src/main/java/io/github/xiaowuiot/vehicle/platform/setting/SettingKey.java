@@ -63,7 +63,23 @@ public enum SettingKey {
     FORWARD_GRACE_SECONDS("media.forward.grace-seconds", "platform.setting.media.forward.grace-seconds",
             v -> v.matches("\\d{1,4}") && Integer.parseInt(v) <= 3600),
     FORWARD_TOKEN_TTL_MINUTES("media.forward.token-ttl-minutes", "platform.setting.media.forward.token-ttl-minutes",
-            v -> v.matches("\\d{1,5}") && Integer.parseInt(v) >= 1 && Integer.parseInt(v) <= 10080);
+            v -> v.matches("\\d{1,5}") && Integer.parseInt(v) >= 1 && Integer.parseInt(v) <= 10080),
+
+    // 国标接入（接入、媒体模块读取，没改过时用 vh.access.gb28181.* / vh.media.gb28181.* 的配置），在「国标接入」页面设置。
+    // 服务编码、域、地址、端口在接入服务启动时读取，改了要重启
+    GB_SERVER_ID("gb28181.server-id", "platform.setting.gb28181.server-id", v -> v.matches("\\d{20}")),
+    GB_DOMAIN("gb28181.domain", "platform.setting.gb28181.domain", v -> v.matches("\\d{10}")),
+    GB_HOST("gb28181.host", "platform.setting.gb28181.host", SettingKey::host),
+    GB_PORT("gb28181.port", "platform.setting.gb28181.port", SettingKey::port),
+    GB_DEFAULT_PASSWORD("gb28181.default-password", "platform.setting.gb28181.default-password",
+            v -> v.length() <= 64 && v.matches("\\S+")),
+    GB_AUTO_REGISTER("gb28181.auto-register", "platform.setting.gb28181.auto-register", SettingKey::bool),
+    GB_AUTH_ALGORITHM("gb28181.auth-algorithm", "platform.setting.gb28181.auth-algorithm", v -> v.matches("MD5|SHA-256")),
+    GB_POSITION_INTERVAL("gb28181.position-interval", "platform.setting.gb28181.position-interval",
+            v -> v.matches("\\d{1,4}") && Integer.parseInt(v) <= 3600),
+    GB_MEDIA_IP("gb28181.media-ip", "platform.setting.gb28181.media-ip", SettingKey::host),
+    GB_STREAM_TRANSPORT("gb28181.stream-transport", "platform.setting.gb28181.stream-transport",
+            v -> v.matches("UDP|TCP_PASSIVE"));
 
     private final String code;
     private final String label;
@@ -104,6 +120,15 @@ public enum SettingKey {
 
     private static boolean bool(String v) {
         return v.equals("true") || v.equals("false");
+    }
+
+    /** IP 或主机名（不带端口、协议） */
+    private static boolean host(String v) {
+        return v.length() <= 253 && v.matches("[0-9A-Za-z.-]+|\\[?[0-9A-Fa-f:]+]?");
+    }
+
+    private static boolean port(String v) {
+        return v.matches("\\d{1,5}") && Integer.parseInt(v) >= 1 && Integer.parseInt(v) <= 65535;
     }
 
     private static boolean ipList(String v) {

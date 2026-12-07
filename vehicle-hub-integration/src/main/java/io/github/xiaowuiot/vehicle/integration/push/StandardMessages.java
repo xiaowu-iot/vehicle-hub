@@ -5,6 +5,8 @@ import io.github.xiaowuiot.vehicle.core.event.HubEvent;
 import io.github.xiaowuiot.vehicle.core.event.HubEvent.AlarmClosed;
 import io.github.xiaowuiot.vehicle.core.event.HubEvent.AlarmHandled;
 import io.github.xiaowuiot.vehicle.core.event.HubEvent.AlarmRaised;
+import io.github.xiaowuiot.vehicle.core.event.HubEvent.GbDeviceReported;
+import io.github.xiaowuiot.vehicle.core.gb28181.GbReport;
 import io.github.xiaowuiot.vehicle.core.event.HubEvent.AttachmentReceived;
 import io.github.xiaowuiot.vehicle.core.event.HubEvent.CommandReplied;
 import io.github.xiaowuiot.vehicle.core.event.HubEvent.DeviceConnected;
@@ -175,6 +177,8 @@ public final class StandardMessages {
                 putIfPresent(m, "body", r.body());
                 putIfPresent(m, "repliedAt", time(r.repliedAt()));
             }
+            // 国标设备上报：{report: registered / catalog / deviceInfo / inviteEnded, 各自的字段}
+            case GbDeviceReported e -> m.putAll(gb(e.report()));
             // {protocol, messageId, frameHex}
             case RawFrameReceived e -> {
                 m.put("protocol", e.protocol());
@@ -190,6 +194,50 @@ public final class StandardMessages {
                 putIfPresent(m, "result", e.result());
                 putIfPresent(m, "remark", e.remark());
                 putIfPresent(m, "operator", e.operator());
+            }
+        }
+        return m;
+    }
+
+    static Map<String, Object> gb(GbReport report) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        switch (report) {
+            case GbReport.Registered r -> {
+                m.put("report", "registered");
+                m.put("first", r.first());
+                putIfPresent(m, "remoteAddress", r.remoteAddress());
+                putIfPresent(m, "transport", r.transport());
+                putIfPresent(m, "version", r.version());
+                putIfPresent(m, "userAgent", r.userAgent());
+                m.put("expires", r.expires());
+            }
+            case GbReport.CatalogReceived c -> {
+                m.put("report", "catalog");
+                m.put("sumNum", c.sumNum());
+                m.put("channels", c.channels().stream().map(ch -> {
+                    Map<String, Object> x = new LinkedHashMap<>();
+                    x.put("channelId", ch.channelId());
+                    putIfPresent(x, "name", ch.name());
+                    putIfPresent(x, "manufacturer", ch.manufacturer());
+                    putIfPresent(x, "model", ch.model());
+                    x.put("online", ch.online());
+                    putIfPresent(x, "ptzType", ch.ptzType());
+                    putIfPresent(x, "longitude", ch.longitude());
+                    putIfPresent(x, "latitude", ch.latitude());
+                    return x;
+                }).toList());
+            }
+            case GbReport.DeviceInfoReceived i -> {
+                m.put("report", "deviceInfo");
+                putIfPresent(m, "name", i.name());
+                putIfPresent(m, "manufacturer", i.manufacturer());
+                putIfPresent(m, "model", i.model());
+                putIfPresent(m, "firmware", i.firmware());
+                putIfPresent(m, "channels", i.channels());
+            }
+            case GbReport.InviteEnded e -> {
+                m.put("report", "inviteEnded");
+                putIfPresent(m, "channelId", e.channelId());
             }
         }
         return m;

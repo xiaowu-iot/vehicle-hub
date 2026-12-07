@@ -14,6 +14,7 @@ import io.github.xiaowuiot.vehicle.media.forward.ForwardRelay;
 import io.github.xiaowuiot.vehicle.media.forward.ForwardService;
 import io.github.xiaowuiot.vehicle.media.forward.ForwardSettingsSource;
 import io.github.xiaowuiot.vehicle.media.forward.ZlmClient;
+import io.github.xiaowuiot.vehicle.media.gb28181.GbPlayService;
 import io.github.xiaowuiot.vehicle.media.ingest.IngestServer;
 import io.github.xiaowuiot.vehicle.media.play.KeyFiles;
 import io.github.xiaowuiot.vehicle.media.play.MediaUrls;
@@ -143,9 +144,10 @@ public class MediaConfiguration {
     @Bean
     ForwardService videoForwardService(ForwardSettingsSource settings, ObjectProvider<RuntimeSettings> runtime,
                                   PlayTokenService tokens, ForwardManager manager, ForwardRelay relay, ZlmClient zlm,
-                                  DeviceDirectory directory, AccessGuard guard, MediaProperties props) {
+                                  DeviceDirectory directory, AccessGuard guard, MediaProperties props,
+                                  ObjectProvider<GbPlayService> gb) {
         return new ForwardService(settings, runtime.getIfAvailable() != null, tokens, manager, relay, zlm, directory,
-                guard, props.getTalk());
+                guard, props.getTalk(), gb::getIfAvailable);
     }
 
     /** 指标：当前流数、观看人数、入流字节（Prometheus 里用 rate() 算带宽）。 */

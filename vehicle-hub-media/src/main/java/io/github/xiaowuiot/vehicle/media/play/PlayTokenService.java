@@ -29,7 +29,9 @@ public final class PlayTokenService {
      * 不能拿来访问平台自己的播放地址，反过来也一样。只能在末尾追加（序号写在令牌里）。
      */
     public enum Scope {
-        PLAY, TALK, FORWARD
+        PLAY, TALK, FORWARD,
+        /** 国标通道在 ZLMediaKit 上的播放地址（平台页面和第三方共用），签名对象是流名而不是 1078 的流标识 */
+        GB28181
     }
 
     /**
@@ -70,15 +72,24 @@ public final class PlayTokenService {
 
     /** 按指定有效期签发（视频转发的有效期在后台单独设置）。 */
     public IssuedToken issue(StreamId stream, Scope scope, Duration ttl) {
+        return issue(stream.toString(), scope, ttl);
+    }
+
+    /** 按任意签名对象签发（国标流用 {@code 应用/流名}）。只能是 ASCII。 */
+    public IssuedToken issue(String subject, Scope scope, Duration ttl) {
         Instant expiresAt = clock.instant().plus(ttl);
         ByteBuffer buf = ByteBuffer.allocate(HEADER + MAC_BYTES);
         buf.put(VERSION).put((byte) scope.ordinal()).putLong(expiresAt.getEpochSecond());
-        buf.put(sign(stream, buf.array()), 0, MAC_BYTES);
+        buf.put(sign(subject, buf.array()), 0, MAC_BYTES);
         return new IssuedToken(ENCODER.encodeToString(buf.array()), expiresAt);
     }
 
     /** 令牌是否由本服务签发、属于这一路流和这个用途、还没过期。任何格式问题都只返回 false。 */
     public boolean verify(StreamId stream, Scope scope, String token) {
+        return verify(stream.toString(), scope, token);
+    }
+
+    public boolean verify(String subject, Scope scope, String token) {
         if (token == null || token.length() > 64) {
             return false;
         }
@@ -91,7 +102,7 @@ public final class PlayTokenService {
         if (raw.length != HEADER + MAC_BYTES || raw[0] != VERSION || raw[1] != (byte) scope.ordinal()) {
             return false;
         }
-        byte[] expected = sign(stream, raw);
+        byte[] expected = sign(subject, raw);
         byte[] actual = new byte[MAC_BYTES];
         System.arraycopy(raw, HEADER, actual, 0, MAC_BYTES);
         // 先比签名（常量时间），再看过期：不给伪造者留下时间侧信道
@@ -107,9 +118,9 @@ public final class PlayTokenService {
     }
 
     /** 签名覆盖 流标识 + 0 + 令牌头 10 字节。 */
-    private byte[] sign(StreamId stream, byte[] header) {
+    private byte[] sign(String subject, byte[] header) {
         Mac mac = newMac();
-        mac.update(stream.toString().getBytes(StandardCharsets.US_ASCII));
+        mac.update(subject.getBytes(StandardCharsets.US_ASCII));
         mac.update((byte) 0);
         mac.update(header, 0, HEADER);
         return mac.doFinal();

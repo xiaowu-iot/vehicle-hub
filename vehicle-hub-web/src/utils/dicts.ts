@@ -47,6 +47,7 @@ const PROTOCOL_NAMES: Record<Protocol, [string, TagType]> = {
   JT809: ['JT/T 809', 'primary'],
   GB32960: ['GB/T 32960', 'success'],
   HJ1239: ['HJ 1239', 'success'],
+  GB28181: ['GB/T 28181', 'warning'],
 }
 
 export const protocols = {

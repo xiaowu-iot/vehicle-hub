@@ -117,6 +117,11 @@
                 <artifactId>protocol-gb32960</artifactId>
                 <version>${iot-protocols.version}</version>
             </dependency>
+            <dependency>
+                <groupId>io.github.xiaowuiot</groupId>
+                <artifactId>protocol-gb28181</artifactId>
+                <version>${iot-protocols.version}</version>
+            </dependency>
 
             <!-- 第三方 -->
             <dependency>

@@ -17,10 +17,10 @@
 
 ## 亮点
 
-- **标准协议全覆盖**：JT/T 808（2011 / 2013 / 2019 混接）、JT/T 1078 音视频、JT/T 809 上下级平台、主动安全（苏标、粤标、浙标、川标等地方标准）、GB/T 19056 行驶记录仪、GB/T 32960 新能源车、HJ 1239 重型柴油车
+- **标准协议全覆盖**：JT/T 808（2011 / 2013 / 2019 混接）、JT/T 1078 音视频、JT/T 809 上下级平台、主动安全（苏标、粤标、浙标、川标等地方标准）、GB/T 19056 行驶记录仪、GB/T 32960 新能源车、HJ 1239 重型柴油车、GB/T 28181（2016 / 2022）车载云台、球机、NVR
 - **AI 加持的监控指挥大屏**：真实底图上实时显示车辆和报警；点车直接看轨迹、实时视频、录像回放、对讲、下发指令；AI 定时播报态势，AI 值守给每条新报警出处置建议并可一键执行
 - **报警闭环**：终端报警、平台规则（超速、疲劳、离线、围栏、偏离路线等）、主动安全统一处置；附件缺失时一键调取报警时段的录像和轨迹还原现场
-- **视频开箱即用**：1078 实时视频按需拉流、多人共享一路，录像回放、双向对讲；经 ZLMediaKit 给第三方提供 FLV、WS-FLV、HLS（m3u8）、fMP4（mp4）、TS、RTSP、RTMP、WebRTC 地址
+- **视频开箱即用**：1078 实时视频按需拉流、多人共享一路，录像回放、双向对讲；国标通道绑到车辆上，和 1078 通道并排看、在页面上控云台；经 ZLMediaKit 给第三方提供 FLV、WS-FLV、HLS（m3u8）、fMP4（mp4）、TS、RTSP、RTMP、WebRTC 地址
 - **数据按需推送**：Webhook / MQTT / Kafka 订阅推送，字段名、精度、时间格式可配，坐标一键转高德 / 百度；808 转发、809 上报、开放接口
 - **终端运维可视化**：参数分组设置、1078 视频配置、远程控制、单台远程升级，不用记参数 ID
 - **一个 jar 起步，可拆分部署**：内置 H2 单机即可运行，生产切 MySQL 8；接入、媒体、平台、互联、AI 按角色启用
@@ -47,6 +47,7 @@ java -jar vehicle-hub-server/target/vehicle-hub.jar
 - 浏览器打开 <http://localhost:8086>，管理员 `admin` 的初始密码在首次启动日志里（只打印一次）。
 - 把终端的服务器地址设为本机 IP、端口 `7808`。未登记的终端默认自动建档，也可配置为进入「注册审核」或直接拒绝。
 - 终端能访问到的本机地址填在 `vh.public-host`：主动安全附件和视频推流地址会按它下发给终端。
+- 接国标设备（车载云台、球机、NVR）：设备里 SIP 服务器填本机 IP、端口 `5060`，服务器编码、域、默认密码见后台「系统管理 → 国标接入」。看国标设备的画面需要部署 ZLMediaKit（Docker 的 `media` 档位），见 [国标接入](docs/gb28181.md)。
 - 手边没有终端：用配套的车辆设备模拟器 [Wusim](#配套工具) 批量模拟 808 终端和 32960 新能源车连上来。
 - 默认使用内置 H2，数据在 `./data`。生产环境改用 MySQL 8，参考 [config/application.yml.example](config/application.yml.example)。
 
@@ -54,16 +55,16 @@ java -jar vehicle-hub-server/target/vehicle-hub.jar
 
 ```bash
 docker compose -f docker/compose.yaml up -d                   # 平台 + MySQL
-docker compose -f docker/compose.yaml --profile media up -d   # 再加 ZLMediaKit（视频转发）
+docker compose -f docker/compose.yaml --profile media up -d   # 再加 ZLMediaKit（视频转发、国标设备点播）
 ```
 
 ## 功能一览
 
-- **设备接入**：JT/T 808-2011 / 2013 / 2019 混接，按终端或型号指定协议版本和主动安全地方标准；报警附件服务；GB/T 19056、GB/T 32960、HJ 1239；未登记终端自动建档、待审核或拒绝
+- **设备接入**：JT/T 808-2011 / 2013 / 2019 混接，按终端或型号指定协议版本和主动安全地方标准；报警附件服务；GB/T 19056、GB/T 32960、HJ 1239；GB/T 28181 设备注册（摘要认证 MD5 / SHA-256）、心跳、目录、设备信息、移动位置订阅；未登记终端自动建档、待审核或拒绝
 - **实时监控**：WebSocket 推送，上千辆车流畅显示；按组织分组的车辆树；23 种俯视车标随车型显示、颜色表示状态；设备影子、报文监视
 - **轨迹回放**：按车速着色（正常绿色、超速红色，越快越深）、信号缺失画虚线；停留点、里程统计、漂移过滤
 - **报警**：终端报警位、平台规则（超速、疲劳、离线、超时停车、围栏进出、区域超速、停留、偏离路线）、主动安全；报警时段录像和轨迹回放；处置闭环；钉钉、企业微信、飞书、邮件、Webhook 通知
-- **视频**：JT/T 1078 实时视频、录像查询与回放、随路声音、双向对讲；视频监控按组织树选车，主子码流切换
+- **视频**：JT/T 1078 实时视频、录像查询与回放、随路声音、双向对讲；视频监控按组织树选车，主子码流切换；国标通道实时点播（按需 INVITE、多人共享、没人看自动 BYE）和云台控制（方向、变倍、聚焦、光圈）
 - **监控大屏**：1920×1080 自适应；车辆状态、今日运营、组织分布、里程排行、报警分析和趋势；点车看轨迹、视频、回放、对讲、下发指令
 - **AI 与 Agent**：AI 播报、AI 报警处置建议（可按级别自动处置）、主动安全报警图片复核、报文解读、接入诊断、安全日报、平台助手（查询和下发常用指令，写操作需人确认）、运维值守、MCP Server；模型自行配置（OpenAI 兼容接口或 Claude），未配置时播报和处置建议按模板与规则工作
 - **平台互联**：数据推送（订阅、过滤、报文模板、失败重试、熔断、死信重投）、808 转发（一车多平台）、JT/T 809 上下级平台、开放接口（令牌分只读 / 指令权限）
@@ -84,6 +85,8 @@ docker compose -f docker/compose.yaml --profile media up -d   # 再加 ZLMediaKi
 | 7812 | JT/T 809 从链路（作为下级） |
 | 7813 | JT/T 809 接收下级平台（作为上级，默认关闭） |
 | 7814 / 7815 | GB/T 32960 / HJ 1239 |
+| 5060（UDP + TCP） | GB/T 28181 SIP 信令 |
+| 30000-35000（UDP + TCP） | GB/T 28181 收流，在 ZLMediaKit 上（`rtp_proxy.port_range`，每路点播一个端口，可以改小） |
 
 ## 版本历史
 
@@ -110,6 +113,7 @@ docker compose -f docker/compose.yaml --profile media up -d   # 再加 ZLMediaKi
 | [开发规范](docs/development.md) | 环境、构建、编码和测试约定 |
 | [数据推送](vehicle-hub-integration/docs/push.md) | 报文格式、报文模板、签名校验 |
 | [视频转发](vehicle-hub-media/docs/forwarding.md) | 经 ZLMediaKit 给第三方 FLV / WS-FLV / HLS（m3u8）/ fMP4（mp4）/ TS / RTSP / RTMP / WebRTC |
+| [国标接入](docs/gb28181.md) | GB/T 28181 设备接入、点播、云台、绑定车辆、端口和 ZLMediaKit 配置 |
 | [MCP](vehicle-hub-ai/docs/mcp.md) | 让 Claude 等 Agent 直接使用平台 |
 | [前端开发](vehicle-hub-web/README.md) | 前端工程、多语言约定 |
 
@@ -126,8 +130,8 @@ npm run type-check && npm run lint && npm run i18n:check
 
 ```
 vehicle-hub-core/          共享内核：事件模型、事件总线、模块间接口、地理计算、文件存储
-vehicle-hub-access/        终端接入：808、主动安全附件、19056、32960 / HJ 1239，会话与指令网关
-vehicle-hub-media/         1078 媒体：收流、HTTP-FLV、回放、对讲、视频转发
+vehicle-hub-access/        终端接入：808、主动安全附件、19056、32960 / HJ 1239、28181 SIP 信令，会话与指令网关
+vehicle-hub-media/         媒体：1078 收流、HTTP-FLV、回放、对讲、视频转发、国标点播调度（ZLMediaKit）
 vehicle-hub-platform/      平台：认证权限、台账、监控、轨迹、报警、围栏、通知、报表、远程升级、开放接口、大屏
 vehicle-hub-integration/   平台互联：数据推送、808 转发、809
 vehicle-hub-ai/            AI 与 Agent：模型接入、AI 辅助、平台助手、运维值守、MCP Server

@@ -30,9 +30,9 @@ import java.util.regex.Pattern;
  */
 public final class ForwardUrls {
 
-    /** 平台处理的 ZLMediaKit 回调，名字和 config.ini 里 [hook] 的键一致。 */
+    /** 平台处理的 ZLMediaKit 回调，名字和 config.ini 里 [hook] 的键一致。on_rtp_server_timeout 是国标点播用的。 */
     public static final List<String> HOOKS = List.of("on_play", "on_publish", "on_stream_not_found",
-            "on_stream_none_reader");
+            "on_stream_none_reader", "on_rtp_server_timeout");
 
     public static final String HOOK_PATH = "/media/forward/hook/";
 
@@ -65,17 +65,21 @@ public final class ForwardUrls {
 
     /** 启用且配置了地址前缀的各格式播放地址，按 {@link ForwardFormat} 的顺序。 */
     public static Map<String, String> playUrls(ForwardSettings s, StreamId id, String token) {
+        return playUrls(s, s.app(), streamName(id), token);
+    }
+
+    /** 任意应用、流名的各格式播放地址（国标流在自己的应用名下）。 */
+    public static Map<String, String> playUrls(ForwardSettings s, String app, String stream, String token) {
         Map<String, String> out = new LinkedHashMap<>();
-        String stream = streamName(id);
         for (ForwardFormat f : ForwardFormat.values()) {
             if (s.formats().contains(f)) {
-                s.baseUrl(f.base()).ifPresent(base -> out.put(f.key(), playUrl(f, base, s.app(), stream, token)));
+                s.baseUrl(f.base()).ifPresent(base -> out.put(f.key(), playUrl(f, base, app, stream, token)));
             }
         }
         return out;
     }
 
-    static String playUrl(ForwardFormat format, String base, String app, String stream, String token) {
+    public static String playUrl(ForwardFormat format, String base, String app, String stream, String token) {
         String path = "/" + app + "/" + stream;
         String t = "token=" + encode(token);
         return switch (format) {

@@ -36,11 +36,11 @@ public class ForwardHooks {
     /** on_play、on_publish、on_stream_not_found 的应答：code 0 放行，非 0 拒绝。 */
     public record Reply(int code, String msg) {
 
-        static Reply ok() {
+        public static Reply ok() {
             return new Reply(0, "success");
         }
 
-        static Reply deny(String msg) {
+        public static Reply deny(String msg) {
             return new Reply(-1, msg);
         }
     }

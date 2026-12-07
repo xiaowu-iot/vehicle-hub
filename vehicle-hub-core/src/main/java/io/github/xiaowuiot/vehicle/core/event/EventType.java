@@ -24,6 +24,7 @@ public enum EventType {
     RECORDER("recorder", "core.event.recorder"),
     ENERGY("energy", "core.event.energy"),
     COMMAND_REPLY("command.reply", "core.event.commandReply"),
+    GB28181("gb28181", "core.event.gb28181"),
     RAW_FRAME("raw", "core.event.rawFrame"),
     ALARM_RAISED("alarm.raised", "core.event.alarmRaised"),
     ALARM_CLOSED("alarm.closed", "core.event.alarmClosed"),

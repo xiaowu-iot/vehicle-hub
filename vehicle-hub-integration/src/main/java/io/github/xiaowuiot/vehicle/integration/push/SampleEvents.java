@@ -7,6 +7,7 @@ import io.github.xiaowuiot.vehicle.core.device.DeviceSession;
 import io.github.xiaowuiot.vehicle.core.device.Protocol;
 import io.github.xiaowuiot.vehicle.core.event.EventType;
 import io.github.xiaowuiot.vehicle.core.event.HubEvent;
+import io.github.xiaowuiot.vehicle.core.gb28181.GbReport;
 import io.github.xiaowuiot.vehicle.core.model.AlarmInfo;
 import io.github.xiaowuiot.vehicle.core.model.DriverIdentity;
 import io.github.xiaowuiot.vehicle.core.model.Position;
@@ -50,6 +51,9 @@ public final class SampleEvents {
             case RECORDER -> new HubEvent.RecorderReported(DEVICE, 0x02, Map.of("mileage", 12_345.6), now);
             case ENERGY -> new HubEvent.EnergyReported(DEVICE, Protocol.GB32960, DEVICE.vin(), 0x02,
                     Map.of("vehicle", Map.of("soc", 76, "speed", 62.5)), now.minusSeconds(1), now);
+            case GB28181 -> new HubEvent.GbDeviceReported(new DeviceRef("34020000001320000001", null,
+                    DEVICE.vehicleId(), DEVICE.plateNo(), DEVICE.plateColor(), DEVICE.vin(), DEVICE.orgId()),
+                    new GbReport.DeviceInfoReceived("PTZ Camera", "Hikvision", "DS-2DE", "V5.7.0", 1), now);
             case COMMAND_REPLY -> new HubEvent.CommandReplied(DEVICE, new CommandReply(DEVICE.terminalId(), 0x8300,
                     0x0001, CommandReply.Status.SUCCESS, null, now), now);
             case RAW_FRAME -> new HubEvent.RawFrameReceived(DEVICE, Protocol.JT808, 0x0002,

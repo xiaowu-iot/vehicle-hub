@@ -23,10 +23,12 @@ vehicle-hub covers only the common part of a vehicle device platform: **get devi
 ```mermaid
 flowchart LR
     T["Vehicle terminal<br/>808 / 1078 / 32960"] --> A
+    GB["GB/T 28181 device<br/>PTZ / dome camera / NVR"] -- "SIP" --> A
+    GB -- "PS/RTP" --> Z["ZLMediaKit"]
     LP["Subordinate platform (809)"] --> X
 
     subgraph S["vehicle-hub (one jar, enabled by role)"]
-        A["access<br/>808, active safety attachments, 32960 / HJ 1239"]
+        A["access<br/>808, active safety attachments, 32960 / HJ 1239, 28181 signaling"]
         M["media<br/>1078 ingest, remux, distribution"]
         B(["EventBus"])
         P["platform<br/>registry, monitoring, tracks, alarms, commands, permissions, AI"]
@@ -36,9 +38,13 @@ flowchart LR
         B --> X
         P -- "commands via CommandGateway" --> A
         P -- "stream request 0x9101" --> A
+        M -- "GB/T 28181 INVITE / BYE" --> A
     end
 
     T -- "media stream" --> M
+    M -- "openRtpServer" --> Z
+    Z -- "hooks" --> M
+    Z -- "GB/T 28181 FLV" --> W
     M -- "HTTP-FLV" --> W["Browser"]
     P --> W
     X --> O["Third-party platforms<br/>Webhook / MQTT / Kafka / 808 / 809 superior"]
@@ -57,7 +63,7 @@ Key design decisions:
 
 | Role | Contents | Ports (defaults, configurable) |
 |---|---|---|
-| `access` | 808 access, active safety attachment service, 32960 / HJ 1239 access | 808: 7808; attachments: 7809; 32960: 7814; HJ 1239: 7815 |
+| `access` | 808 access, active safety attachment service, 32960 / HJ 1239 access, GB/T 28181 SIP signaling | 808: 7808; attachments: 7809; 32960: 7814; HJ 1239: 7815; SIP: 5060 (UDP + TCP) |
 | `media` | 1078 stream ingest, HTTP-FLV playback, intercom | Ingest: 7810; playback: forwarded through the Web port |
 | `platform` | Web console, API, WebSocket | 8086 |
 | `integration` | Data push, 808 forwarding, 809 subordinate / superior, open API | Listening when acting as superior over 809: 7813; slave link when acting as subordinate: 7812 |

@@ -110,7 +110,9 @@ class SubscriptionMatchingTest {
             assertThat(m).containsKeys("id", "type", "occurredAt", "device", "data");
             assertThat(m.get("type")).isEqualTo(type.code());
             String text = json.writeValueAsString(m);
-            assertThat(text).contains("\"terminalId\":\"13800138000\"");
+            // 国标上报的终端号是 20 位设备编码
+            assertThat(text).contains(type == EventType.GB28181 ? "\"terminalId\":\"34020000001320000001\""
+                    : "\"terminalId\":\"13800138000\"");
         }
         Map<String, Object> loc = StandardMessages.render(SampleEvents.of(EventType.LOCATION, NOW));
         @SuppressWarnings("unchecked")

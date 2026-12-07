@@ -4,6 +4,8 @@ import io.github.xiaowuiot.vehicle.core.common.IdGenerator;
 import io.github.xiaowuiot.vehicle.core.common.Ids;
 import io.github.xiaowuiot.vehicle.core.security.AccessGuard;
 import io.github.xiaowuiot.vehicle.core.device.DeviceDirectory;
+import io.github.xiaowuiot.vehicle.core.gb28181.GbCredentials;
+import io.github.xiaowuiot.vehicle.core.gb28181.GbSignaling;
 import io.github.xiaowuiot.vehicle.core.event.EventBus;
 import io.github.xiaowuiot.vehicle.core.event.LocalEventBus;
 import io.github.xiaowuiot.vehicle.core.i18n.Messages;
@@ -117,5 +119,19 @@ public class CoreAutoConfiguration {
     @ConditionalOnMissingBean(DeviceDirectory.class)
     DeviceDirectory noDeviceDirectory() {
         return DeviceDirectory.NONE;
+    }
+
+    /** 没有接入角色或国标接入关闭时：国标设备都不在线。 */
+    @Bean
+    @ConditionalOnMissingBean(GbSignaling.class)
+    GbSignaling noGbSignaling() {
+        return GbSignaling.NONE;
+    }
+
+    /** 没有平台模块时：国标设备都按未登记处理（是否放行看接入层的「自动接入」配置）。 */
+    @Bean
+    @ConditionalOnMissingBean(GbCredentials.class)
+    GbCredentials noGbCredentials() {
+        return GbCredentials.NONE;
     }
 }

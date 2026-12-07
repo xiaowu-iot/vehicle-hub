@@ -1,5 +1,6 @@
 package io.github.xiaowuiot.vehicle.access.session;
 
+import io.github.xiaowuiot.protocol.gb28181.server.Gb28181SipServer;
 import io.github.xiaowuiot.protocol.gb32960.server.Gb32960Server;
 import io.github.xiaowuiot.protocol.jt808.server.Jt808CommandSender;
 import io.github.xiaowuiot.vehicle.core.device.Protocol;
@@ -19,7 +20,8 @@ public enum AccessProtocol {
 
     JT808(Jt808CommandSender.PROTOCOL, Protocol.JT808),
     GB32960(Gb32960Server.Dialect.GB32960.protocol(), Protocol.GB32960),
-    HJ1239(Gb32960Server.Dialect.HJ1239.protocol(), Protocol.HJ1239);
+    HJ1239(Gb32960Server.Dialect.HJ1239.protocol(), Protocol.HJ1239),
+    GB28181(Gb28181SipServer.PROTOCOL, Protocol.GB28181);
 
     private static final Map<String, AccessProtocol> BY_NAME = Arrays.stream(values())
             .collect(Collectors.toUnmodifiableMap(AccessProtocol::sessionName, Function.identity()));

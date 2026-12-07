@@ -23,10 +23,12 @@ vehicle-hub 只做车辆设备平台的公共部分：**设备接进来、数据
 ```mermaid
 flowchart LR
     T["车载终端<br/>808 / 1078 / 32960"] --> A
+    GB["国标设备<br/>车载云台 / 球机 / NVR"] -- "SIP" --> A
+    GB -- "PS/RTP" --> Z["ZLMediaKit"]
     LP["下级平台（809）"] --> X
 
     subgraph S["vehicle-hub（一个 jar，按角色启用）"]
-        A["access 接入<br/>808、主动安全附件、32960 / HJ 1239"]
+        A["access 接入<br/>808、主动安全附件、32960 / HJ 1239、28181 信令"]
         M["media 媒体<br/>1078 收流、转封装、分发"]
         B(["EventBus 事件总线"])
         P["platform 平台<br/>台账、监控、轨迹、报警、指令、权限、AI"]
@@ -36,9 +38,13 @@ flowchart LR
         B --> X
         P -- "指令 CommandGateway" --> A
         P -- "拉流 0x9101" --> A
+        M -- "国标点播 INVITE / BYE" --> A
     end
 
     T -- "码流" --> M
+    M -- "openRtpServer" --> Z
+    Z -- "回调" --> M
+    Z -- "国标通道 FLV" --> W
     M -- "HTTP-FLV" --> W["浏览器"]
     P --> W
     X --> O["第三方平台<br/>Webhook / MQTT / Kafka / 808 / 809 上级"]
@@ -57,7 +63,7 @@ flowchart LR
 
 | 角色 | 内容 | 端口（默认，可配置） |
 |---|---|---|
-| `access` | 808 接入、主动安全附件服务、32960 / HJ 1239 接入 | 808：7808；附件：7809；32960：7814；HJ 1239：7815 |
+| `access` | 808 接入、主动安全附件服务、32960 / HJ 1239 接入、GB/T 28181 SIP 信令 | 808：7808；附件：7809；32960：7814；HJ 1239：7815；SIP：5060（UDP + TCP） |
 | `media` | 1078 收流、HTTP-FLV 播放、对讲 | 收流：7810；播放：经 Web 端口转发 |
 | `platform` | Web 后台、接口、WebSocket | 8086 |
 | `integration` | 数据推送、808 转发、809 下级 / 上级、开放接口 | 809 作为上级时监听：7813；作为下级时的从链路：7812 |

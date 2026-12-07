@@ -40,7 +40,7 @@ class ForwardServiceTest {
             ForwardFormat.FLV, ForwardFormat.HLS, ForwardFormat.RTSP), "http://10.0.0.1:8086"));
     private final Set<String> forbidden = new HashSet<>();
     private final ForwardService service = new ForwardService(settings::get, true, tokens, null, null, null,
-            DeviceDirectory.NONE, guard(t -> !forbidden.contains(t)), new MediaProperties.Talk());
+            DeviceDirectory.NONE, guard(t -> !forbidden.contains(t)), new MediaProperties.Talk(), () -> null);
 
     private static ForwardSettings settings(boolean enabled, Set<ForwardFormat> formats, String hookBase) {
         return new ForwardSettings(enabled, "http://10.0.0.5:8099", "api", HOOK_SECRET, "", IpWhitelist.ANY,
@@ -108,11 +108,14 @@ class ForwardServiceTest {
         var checks = ForwardService.checks(s, config);
 
         assertThat(checks).extracting(ForwardDtos.Check::key).containsExactly("hook.enable", "hook.on_play",
-                "hook.on_publish", "hook.on_stream_not_found", "hook.on_stream_none_reader", "protocol.auto_close");
+                "hook.on_publish", "hook.on_stream_not_found", "hook.on_stream_none_reader",
+                "hook.on_rtp_server_timeout", "protocol.auto_close");
         assertThat(checks).filteredOn(ForwardDtos.Check::ok).extracting(ForwardDtos.Check::key)
                 .containsExactly("hook.enable", "hook.on_play", "hook.on_stream_not_found", "protocol.auto_close");
-        assertThat(checks).filteredOn(c -> c.key().equals("hook.on_publish")).singleElement()
-                .satisfies(c -> assertThat(c.required()).isFalse());
+        // on_publish 防假推流、on_rtp_server_timeout 只有国标用，都不是必需的
+        assertThat(checks).filteredOn(c -> c.key().equals("hook.on_publish")
+                        || c.key().equals("hook.on_rtp_server_timeout"))
+                .hasSize(2).allSatisfy(c -> assertThat(c.required()).isFalse());
         assertThat(checks).extracting(ForwardDtos.Check::value).noneMatch(v -> v.contains(HOOK_SECRET));
     }
 

@@ -7,6 +7,10 @@ import io.github.xiaowuiot.vehicle.core.config.HubRole;
 import io.github.xiaowuiot.vehicle.core.device.DeviceDirectory;
 import io.github.xiaowuiot.vehicle.core.device.DeviceRef;
 import io.github.xiaowuiot.vehicle.platform.PlatformProperties;
+import io.github.xiaowuiot.vehicle.platform.gb28181.GbChannel;
+import io.github.xiaowuiot.vehicle.platform.gb28181.GbChannelRepository;
+import io.github.xiaowuiot.vehicle.platform.gb28181.GbDevice;
+import io.github.xiaowuiot.vehicle.platform.gb28181.GbDeviceRepository;
 import io.github.xiaowuiot.vehicle.platform.vehicle.Vehicle;
 import io.github.xiaowuiot.vehicle.platform.vehicle.VehicleRepository;
 import lombok.extern.slf4j.Slf4j;
@@ -42,14 +46,19 @@ public class CachedDeviceDirectory implements DeviceDirectory {
 
     private final TerminalRepository terminals;
     private final VehicleRepository vehicles;
+    private final GbDeviceRepository gbDevices;
+    private final GbChannelRepository gbChannels;
     private final LoadingCache<String, DeviceEntry> entries;
     private final LoadingCache<Long, Optional<String>> byVehicle;
     private final LoadingCache<String, Optional<String>> byVin;
     private final LoadingCache<String, Optional<String>> byPlate;
 
-    public CachedDeviceDirectory(TerminalRepository terminals, VehicleRepository vehicles, PlatformProperties props) {
+    public CachedDeviceDirectory(TerminalRepository terminals, VehicleRepository vehicles, GbDeviceRepository gbDevices,
+                                 GbChannelRepository gbChannels, PlatformProperties props) {
         this.terminals = terminals;
         this.vehicles = vehicles;
+        this.gbDevices = gbDevices;
+        this.gbChannels = gbChannels;
         var cfg = props.getDirectory();
         this.entries = Caffeine.newBuilder().maximumSize(cfg.getMaximumSize())
                 .expireAfterWrite(cfg.getExpireAfterWrite()).recordStats().build(this::load);
@@ -149,6 +158,7 @@ public class CachedDeviceDirectory implements DeviceDirectory {
     private DeviceEntry load(String terminalId) {
         return terminals.findByTerminalId(terminalId)
                 .map(t -> toEntry(t, t.getVehicleId() == null ? null : vehicles.findById(t.getVehicleId()).orElse(null)))
+                .or(() -> loadGb(terminalId))
                 .orElseGet(() -> DeviceEntry.unregistered(terminalId));
     }
 
@@ -183,5 +193,30 @@ public class CachedDeviceDirectory implements DeviceDirectory {
                 ? vehicles.findFirstByPlateNoOrderByIdAsc(plate)
                 : vehicles.findByPlateNoAndPlateColor(plate, Integer.parseInt(color));
         return v.flatMap(x -> loadByVehicle(x.getId()));
+    }
+
+    /**
+     * 国标设备：终端号是 20 位设备编码。档案 ID 为空（不是终端台账里的终端，不参与 808 的鉴权和平台报警规则），
+     * 车辆取设备里最早绑了车的通道（车载云台一般只有一个通道），组织按车辆，没绑车按设备的组织。
+     */
+    private Optional<DeviceEntry> loadGb(String terminalId) {
+        if (terminalId.length() != 20) {
+            return Optional.empty();
+        }
+        return gbDevices.findByDeviceId(terminalId).map(d -> {
+            Vehicle v = gbChannels.findFirstByDeviceIdAndVehicleIdIsNotNullOrderByIdAsc(terminalId)
+                    .map(GbChannel::getVehicleId).flatMap(vehicles::findById).orElse(null);
+            return toGbEntry(d, v);
+        });
+    }
+
+    static DeviceEntry toGbEntry(GbDevice d, Vehicle v) {
+        DeviceRef ref = new DeviceRef(d.getDeviceId(), null,
+                v == null ? null : v.getId(),
+                v == null ? null : v.getPlateNo(),
+                v == null ? null : v.getPlateColor(),
+                v == null ? null : v.getVin(),
+                v != null ? v.getOrgId() : d.getOrgId());
+        return new DeviceEntry(ref, d.getStatus(), null, d.getGbVersion(), null, null, d.getFirmware());
     }
 }

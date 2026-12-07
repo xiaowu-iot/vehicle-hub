@@ -7,6 +7,7 @@ import io.github.xiaowuiot.vehicle.core.common.BizException;
 import io.github.xiaowuiot.vehicle.core.security.IpWhitelist;
 import io.github.xiaowuiot.vehicle.media.MediaError;
 import io.github.xiaowuiot.vehicle.media.forward.ForwardHooks.HookEvent;
+import io.github.xiaowuiot.vehicle.media.gb28181.GbHooks;
 import io.github.xiaowuiot.vehicle.media.play.PlayTokenService;
 import io.github.xiaowuiot.vehicle.media.stream.CloseReason;
 import io.github.xiaowuiot.vehicle.media.stream.IngestRoute;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -145,7 +147,7 @@ class ForwardHooksTest {
 
         @Test
         void unauthenticatedHttpCallbackGets403AndNeverStartsTheTerminal() throws Exception {
-            MockMvc mvc = MockMvcBuilders.standaloneSetup(new VideoForwardHookController(hooks)).build();
+            MockMvc mvc = MockMvcBuilders.standaloneSetup(new VideoForwardHookController(hooks, new StaticListableBeanFactory().getBeanProvider(GbHooks.class))).build();
             String body = """
                     {"app":"live","stream":"%s","params":"token=%s","schema":"rtmp","ip":"1.2.3.4"}"""
                     .formatted(STREAM, token());
@@ -165,7 +167,7 @@ class ForwardHooksTest {
 
         @Test
         void noneReaderReplyCarriesTheCloseFlag() throws Exception {
-            MockMvc mvc = MockMvcBuilders.standaloneSetup(new VideoForwardHookController(hooks)).build();
+            MockMvc mvc = MockMvcBuilders.standaloneSetup(new VideoForwardHookController(hooks, new StaticListableBeanFactory().getBeanProvider(GbHooks.class))).build();
 
             mvc.perform(post("/media/forward/hook/on_stream_none_reader?secret=" + HOOK_SECRET)
                             .contentType(MediaType.APPLICATION_JSON)

@@ -15,6 +15,7 @@ import io.github.xiaowuiot.vehicle.media.forward.ForwardDtos.SessionView;
 import io.github.xiaowuiot.vehicle.media.forward.ForwardDtos.SettingsView;
 import io.github.xiaowuiot.vehicle.media.forward.ForwardDtos.TestRequest;
 import io.github.xiaowuiot.vehicle.media.forward.ForwardDtos.TestResult;
+import io.github.xiaowuiot.vehicle.media.gb28181.GbPlayService;
 import io.github.xiaowuiot.vehicle.media.play.PlayTokenService;
 import io.github.xiaowuiot.vehicle.media.stream.StreamId;
 import lombok.extern.slf4j.Slf4j;
@@ -41,11 +42,12 @@ public class ForwardService implements VideoForwarding {
     private final DeviceDirectory directory;
     private final AccessGuard guard;
     private final MediaProperties.Talk talk;
+    private final Supplier<GbPlayService> gb;
 
     /** @param runtimeSettings 设置能不能在页面上改（本节点有平台角色） */
     public ForwardService(Supplier<ForwardSettings> settings, boolean runtimeSettings, PlayTokenService tokens,
                           ForwardManager manager, ForwardRelay relay, ZlmClient zlm, DeviceDirectory directory,
-                          AccessGuard guard, MediaProperties.Talk talk) {
+                          AccessGuard guard, MediaProperties.Talk talk, Supplier<GbPlayService> gb) {
         this.settings = settings;
         this.runtimeSettings = runtimeSettings;
         this.tokens = tokens;
@@ -55,6 +57,7 @@ public class ForwardService implements VideoForwarding {
         this.directory = directory;
         this.guard = guard;
         this.talk = talk;
+        this.gb = gb;
     }
 
     // ======================= 签发地址 =======================
@@ -82,7 +85,17 @@ public class ForwardService implements VideoForwarding {
         if (urls.isEmpty()) {
             throw new BizException(MediaError.FORWARD_NOT_CONFIGURED);
         }
-        return new ForwardPlay(tid, channel, s.app() + "/" + ForwardUrls.streamName(id), urls, token.expiresAt());
+        return new ForwardPlay(tid, channel, null, s.app() + "/" + ForwardUrls.streamName(id), urls, token.expiresAt());
+    }
+
+    /** 国标通道：地址在国标的应用名下，令牌、格式、有效期和 1078 转发一致。国标点播关闭时不可用。 */
+    @Override
+    public ForwardPlay issueGb28181(String deviceId, String channelId) {
+        GbPlayService service = gb.get();
+        if (service == null) {
+            throw new BizException(CommonError.UNAVAILABLE);
+        }
+        return service.issue(deviceId, channelId);
     }
 
     /** 后台用：按车辆（取绑定的主终端）或终端号签发。 */
@@ -169,8 +182,11 @@ public class ForwardService implements VideoForwarding {
                     : value.equals(ForwardUrls.hookUrl(s, hook));
             String expected = s.hookBaseUrl().isEmpty() ? ForwardUrls.HOOK_PATH + hook + "?secret=***"
                     : maskSecret(ForwardUrls.hookUrl(s, hook));
-            boolean optional = hook.equals("on_publish");
-            String hint = optional ? "media.forward.check.onPublish" : "media.forward.check.hookUrl";
+            // on_publish 只是防假推流；on_rtp_server_timeout 只有国标点播用（没配时设备不推流要等宽限期才清理）
+            boolean optional = hook.equals("on_publish") || hook.equals("on_rtp_server_timeout");
+            String hint = hook.equals("on_publish") ? "media.forward.check.onPublish"
+                    : hook.equals("on_rtp_server_timeout") ? "media.forward.check.onRtpServerTimeout"
+                    : "media.forward.check.hookUrl";
             out.add(new Check(key, maskSecret(value), ok, !optional, Messages.get(hint, expected)));
         }
         String autoClose = config.getOrDefault("protocol.auto_close", "");

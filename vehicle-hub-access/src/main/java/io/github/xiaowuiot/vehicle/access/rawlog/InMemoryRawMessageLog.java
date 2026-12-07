@@ -26,6 +26,9 @@ import java.util.concurrent.locks.ReentrantLock;
  */
 public class InMemoryRawMessageLog implements RawMessageLog, AutoCloseable {
 
+    /** 国标 SIP 报文单条至少保留的字节数 */
+    static final int SIP_FRAME_BYTES = 8192;
+
     private final int perTerminal;
     private final int maxFrameBytes;
     private final Cache<String, Ring> rings;
@@ -51,9 +54,11 @@ public class InMemoryRawMessageLog implements RawMessageLog, AutoCloseable {
         if (terminalId == null || frame == null) {
             return;
         }
-        boolean truncated = frame.length > maxFrameBytes;
+        // SIP 是文本，截在半截 XML 上就看不出设备回了什么，国标报文多留一些
+        int limit = protocol == Protocol.GB28181 ? Math.max(maxFrameBytes, SIP_FRAME_BYTES) : maxFrameBytes;
+        boolean truncated = frame.length > limit;
         Entry e = new Entry(clock.instant(), direction, protocol, messageId,
-                truncated ? Arrays.copyOf(frame, maxFrameBytes) : frame, truncated, problem);
+                truncated ? Arrays.copyOf(frame, limit) : frame, truncated, problem);
         rings.get(terminalId, k -> new Ring(perTerminal)).add(e);
         if (capture != null && capture.capturing(terminalId)) {
             // 抓包要完整内容，不截断

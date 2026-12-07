@@ -85,6 +85,37 @@ public class ZlmClient {
         return sum;
     }
 
+    /**
+     * {@code openRtpServer}：为一路国标流开一个 RTP 收流端口（端口从 rtp_proxy.port_range 里随机分配），
+     * 收到的 PS 流以 {@code app/streamId} 发布。返回实际端口。同名的收流端口已存在时 ZLMediaKit 返回失败。
+     *
+     * @param tcpMode 0 只收 UDP，1 TCP 被动（设备连上来推），2 TCP 主动
+     */
+    public int openRtpServer(String apiUrl, String secret, String app, String streamId, int tcpMode) {
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("port", "0");
+        params.put("tcp_mode", String.valueOf(tcpMode));
+        params.put("stream_id", streamId);
+        params.put("app", app);
+        int port = call(apiUrl, "openRtpServer", secret, params).path("port").asInt(0);
+        if (port <= 0) {
+            throw BizException.i18n(MediaError.ZLM_FAILED, "media.forward.zlm.badResponse");
+        }
+        return port;
+    }
+
+    /** {@code closeRtpServer}：关闭收流端口（流随之结束），返回是否真的关了一个。 */
+    public boolean closeRtpServer(String apiUrl, String secret, String app, String streamId) {
+        return call(apiUrl, "closeRtpServer", secret, Map.of("stream_id", streamId, "app", app))
+                .path("hit").asInt(0) > 0;
+    }
+
+    /** {@code getRtpInfo}：这路流是否已经收到 RTP。 */
+    public boolean rtpReceiving(String apiUrl, String secret, String app, String streamId) {
+        return call(apiUrl, "getRtpInfo", secret, Map.of("stream_id", streamId, "app", app))
+                .path("exist").asBoolean(false);
+    }
+
     /** 校验接口地址，返回去掉末尾斜杠的地址。 */
     public static String validateBase(String apiUrl) {
         if (apiUrl == null || apiUrl.isBlank()) {
