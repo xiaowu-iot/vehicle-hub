@@ -105,6 +105,44 @@ class DeviceRegistrationIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void autoPolicyDoesNotAttachUnknownTerminalToVehicleInUse() throws Exception {
+        policy(RegistrationPolicy.AUTO);
+        // 第一台终端自动建档，建出车辆并绑定
+        String owner = "139" + suffix() + "13";
+        String plate = "粤B" + suffix().substring(1);
+        authenticator.register(registration(owner, plate));
+        assertThat(writer.awaitIdle(5000)).isTrue();
+        long vehicleId = await().atMost(Duration.ofSeconds(5))
+                .until(() -> terminals.findByTerminalId(owner).map(Terminal::getVehicleId).orElse(null), v -> v != null);
+
+        // 陌生终端报同一个车牌：只建终端，不挂到这辆已经有终端的车上
+        String stranger = "139" + suffix() + "14";
+        assertThat(authenticator.register(registration(stranger, plate)).ok()).isTrue();
+        assertThat(writer.awaitIdle(5000)).isTrue();
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+            Terminal t = terminals.findByTerminalId(stranger).orElseThrow();
+            assertThat(t.getVehicleId()).isNull();
+            assertThat(directory.resolve(stranger).vehicleId()).isNull();
+        });
+        assertThat(terminals.findByVehicleId(vehicleId)).extracting(Terminal::getTerminalId).containsExactly(owner);
+        assertThat(directory.findByPlate(plate, 2)).map(DeviceRef::terminalId).contains(owner);
+
+        // 台账里预先建好、还没有终端的车：照常自动绑定
+        SecurityContextHolder.getContext().setAuthentication(new PlatformAuthentication(
+                new AuthPrincipal(0, "admin", "admin", 1, true, 0), "test", List.of()));
+        String reserved = "苏A" + suffix().substring(1);
+        long reservedId = vehicleService.create(new VehicleService.VehicleForm(reserved, 2, null, null, null, 1L, null));
+        String installed = "139" + suffix() + "15";
+        authenticator.register(registration(installed, reserved));
+        assertThat(writer.awaitIdle(5000)).isTrue();
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+            Terminal t = terminals.findByTerminalId(installed).orElseThrow();
+            assertThat(t.getVehicleId()).isEqualTo(reservedId);
+            assertThat(t.isPrimaryTerminal()).isTrue();
+        });
+    }
+
+    @Test
     void reviewPolicyQueuesRegistrationUntilApproved() throws Exception {
         policy(RegistrationPolicy.REVIEW);
         String tid = "139" + suffix() + "21";

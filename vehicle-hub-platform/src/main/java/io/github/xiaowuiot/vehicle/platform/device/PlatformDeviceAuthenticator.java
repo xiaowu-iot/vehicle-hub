@@ -204,7 +204,13 @@ public class PlatformDeviceAuthenticator implements DeviceAuthenticator {
         events.publishEvent(changed.build());
     }
 
-    /** 注册信息带了车牌（车牌颜色为 0 时是 VIN）就找到或建一辆车并绑定。 */
+    /**
+     * 注册信息带了车牌（车牌颜色为 0 时是 VIN）就找到或建一辆车并绑定。
+     * <p>
+     * 车牌只是终端自己报的，不能当身份凭证：车上已经有终端时不自动绑，否则谁都能报一个已有车牌，
+     * 把一台陌生终端挂到别人的车上、往这辆车里灌数据。这种情况只建终端，由管理员在台账里确认后再绑定。
+     * 台账里预先建好、还没装终端的车照常自动绑定。
+     */
     private void bindVehicleFromRegistration(Terminal t, Registration r, DirectoryChanged.Builder changed) {
         String plate = Vehicle.normalizePlate(r.plateNo());
         if (plate == null) {
@@ -213,6 +219,11 @@ public class PlatformDeviceAuthenticator implements DeviceAuthenticator {
         boolean byVin = r.plateColor() == 0;
         Vehicle v = (byVin ? vehicles.findByVin(plate) : vehicles.findByPlateNoAndPlateColor(plate, r.plateColor()))
                 .orElse(null);
+        if (v != null && !terminals.findByVehicleId(v.getId()).isEmpty()) {
+            log.warn("终端 {} 注册时报的车牌 {} 已有终端在用，只建终端、不自动绑定，请在台账里确认后手动绑定（来自 {}）",
+                    t.getTerminalId(), plate, r.remoteAddress());
+            return;
+        }
         if (v == null) {
             v = new Vehicle();
             v.setPlateNo(plate);
@@ -223,7 +234,7 @@ public class PlatformDeviceAuthenticator implements DeviceAuthenticator {
             v = vehicles.save(v);
         }
         t.setVehicleId(v.getId());
-        t.setPrimaryTerminal(terminals.findByVehicleId(v.getId()).isEmpty());
+        t.setPrimaryTerminal(true);
         changed.vehicle(v.getId()).plate(v.getPlateNo(), v.getPlateColor()).vin(v.getVin());
     }
 
