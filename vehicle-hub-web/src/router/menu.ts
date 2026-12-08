@@ -173,6 +173,12 @@ export const menu: MenuEntry[] = [
         () => import('@/views/integration/Jt809SubordinateView.vue'),
         'jt809:view',
       ),
+      page(
+        '/gb-cascade',
+        'gb-cascade',
+        () => import('@/views/integration/GbCascadeView.vue'),
+        'gbcascade:view',
+      ),
       page('/video-forward', 'video-forward', () => import('@/views/video/VideoForwardView.vue'), [
         'video:live',
         'setting:manage',

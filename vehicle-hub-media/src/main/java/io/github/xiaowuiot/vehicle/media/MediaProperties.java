@@ -48,6 +48,12 @@ public class MediaProperties {
     /** 等终端应答 0x9101 / 0x9201 / 0x9205 的超时。 */
     private Duration commandTimeout = Duration.ofSeconds(10);
 
+    /**
+     * 国标级联点播从收到上级 INVITE 到开好发送端最多等多久（终端应答 + 推流 + ZLMediaKit 出流）。
+     * 要比上级等 INVITE 应答的时间短，常见上级是 10 秒左右。
+     */
+    private Duration cascadeTimeout = Duration.ofSeconds(8);
+
     /** 播放 / 对讲令牌有效期。令牌只在建立连接时校验，看到一半过期不会断。 */
     private Duration tokenTtl = Duration.ofMinutes(10);
 

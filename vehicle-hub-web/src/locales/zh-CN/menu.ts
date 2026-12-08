@@ -39,6 +39,7 @@ export default {
   jt809Links: '809 上报链路',
   jt809Events: '809 查岗督办',
   jt809Subordinates: '809 下级平台',
+  gbCascade: '国标级联',
   videoForward: '视频转发',
   openTokens: '开放令牌',
   reports: '统计报表',

@@ -8,5 +8,5 @@ package io.github.xiaowuiot.vehicle.integration.support;
  */
 public record ConfigChanged(Area area, Long id) {
 
-    public enum Area {PUSH, FORWARD, JT809_LINK, JT809_SUBORDINATE}
+    public enum Area {PUSH, FORWARD, JT809_LINK, JT809_SUBORDINATE, GB28181_CASCADE}
 }

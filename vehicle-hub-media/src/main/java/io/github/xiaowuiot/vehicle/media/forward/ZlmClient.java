@@ -116,6 +116,61 @@ public class ZlmClient {
                 .path("exist").asBoolean(false);
     }
 
+    /** {@code getMediaList?app=&stream=}：这路流现在是否在 ZLMediaKit 上（有人推上来了）。 */
+    public boolean streamOnline(String apiUrl, String secret, String app, String stream) {
+        JsonNode data = call(apiUrl, "getMediaList", secret, Map.of("app", app, "stream", stream)).path("data");
+        return data.isArray() && !data.isEmpty();
+    }
+
+    /**
+     * {@code startSendRtp}：把 {@code app/stream} 封成 PS、按 RTP 推给对方（国标级联）。返回本地端口。
+     *
+     * @param ssrc 对方要求的 SSRC（十进制），同一路流里一个 SSRC 是一个发送端
+     * @param udp  true 走 UDP；false 走 TCP，由 ZLMediaKit 主动连过去
+     */
+    public int startSendRtp(String apiUrl, String secret, String app, String stream, String ssrc, String dstIp,
+                            int dstPort, boolean udp) {
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("vhost", "__defaultVhost__");
+        params.put("app", app);
+        params.put("stream", stream);
+        params.put("ssrc", ssrc);
+        params.put("dst_url", dstIp);
+        params.put("dst_port", String.valueOf(dstPort));
+        params.put("is_udp", udp ? "1" : "0");
+        params.put("src_port", "0");
+        params.put("use_ps", "1");
+        params.put("pt", "96");
+        return localPort(call(apiUrl, "startSendRtp", secret, params));
+    }
+
+    /** {@code startSendRtpPassive}：ZLMediaKit 监听一个 TCP 端口，对方连上来后推 PS/RTP。返回监听端口。 */
+    public int startSendRtpPassive(String apiUrl, String secret, String app, String stream, String ssrc) {
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("vhost", "__defaultVhost__");
+        params.put("app", app);
+        params.put("stream", stream);
+        params.put("ssrc", ssrc);
+        params.put("src_port", "0");
+        params.put("use_ps", "1");
+        params.put("pt", "96");
+        return localPort(call(apiUrl, "startSendRtpPassive", secret, params));
+    }
+
+    /** {@code stopSendRtp}：停掉这路流里这个 SSRC 的发送端。 */
+    public void stopSendRtp(String apiUrl, String secret, String app, String stream, String ssrc) {
+        call(apiUrl, "stopSendRtp", secret,
+                Map.of("vhost", "__defaultVhost__", "app", app, "stream", stream, "ssrc", ssrc));
+    }
+
+    private static int localPort(JsonNode body) {
+        int port = body.path("local_port").asInt(0);
+        if (port <= 0) {
+            throw BizException.i18n(MediaError.ZLM_FAILED, "media.forward.zlm.badResponse");
+        }
+        return port;
+    }
+
     /** 校验接口地址，返回去掉末尾斜杠的地址。 */
     public static String validateBase(String apiUrl) {
         if (apiUrl == null || apiUrl.isBlank()) {

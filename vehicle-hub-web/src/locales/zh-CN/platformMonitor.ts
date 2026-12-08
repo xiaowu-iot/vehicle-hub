@@ -67,6 +67,7 @@ export default {
     forward: '808 转发',
     'jt809-lower': '809 上级平台',
     'jt809-upper': '809 下级平台',
+    'gb28181-cascade': '国标上级平台',
     media: '流媒体服务器',
   },
   state: {

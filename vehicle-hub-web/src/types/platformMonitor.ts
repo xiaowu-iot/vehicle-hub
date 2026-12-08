@@ -3,7 +3,7 @@ import type { Instant } from './common'
 export type LinkState = 'UP' | 'DEGRADED' | 'DOWN' | 'STOPPED'
 
 export interface LinkStatus {
-  /** push / forward / jt809-lower / jt809-upper / media */
+  /** push / forward / jt809-lower / jt809-upper / gb28181-cascade / media */
   category: string
   id: string
   name: string | null

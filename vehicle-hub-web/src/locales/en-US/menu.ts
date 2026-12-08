@@ -39,6 +39,7 @@ export default {
   jt809Links: '809 uplink links',
   jt809Events: '809 post queries',
   jt809Subordinates: '809 subordinate platforms',
+  gbCascade: 'GB/T 28181 cascading',
   videoForward: 'Video forwarding',
   openTokens: 'Open API tokens',
   reports: 'Reports',

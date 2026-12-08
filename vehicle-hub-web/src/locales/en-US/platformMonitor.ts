@@ -68,6 +68,7 @@ export default {
     forward: '808 forwarding',
     'jt809-lower': '809 superior platform',
     'jt809-upper': '809 subordinate platform',
+    'gb28181-cascade': 'GB/T 28181 upstream platform',
     media: 'Media server',
   },
   state: {

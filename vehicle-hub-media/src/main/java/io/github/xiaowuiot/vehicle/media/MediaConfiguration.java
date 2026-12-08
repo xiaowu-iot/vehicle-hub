@@ -14,6 +14,8 @@ import io.github.xiaowuiot.vehicle.media.forward.ForwardRelay;
 import io.github.xiaowuiot.vehicle.media.forward.ForwardService;
 import io.github.xiaowuiot.vehicle.media.forward.ForwardSettingsSource;
 import io.github.xiaowuiot.vehicle.media.forward.ZlmClient;
+import io.github.xiaowuiot.vehicle.media.cascade.ZlmCascadeMedia;
+import io.github.xiaowuiot.vehicle.media.gb28181.GbMediaSettingsSource;
 import io.github.xiaowuiot.vehicle.media.gb28181.GbPlayService;
 import io.github.xiaowuiot.vehicle.media.ingest.IngestServer;
 import io.github.xiaowuiot.vehicle.media.play.KeyFiles;
@@ -39,6 +41,7 @@ import java.io.IOException;
 import java.time.Clock;
 import java.time.ZoneId;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * 媒体角色的装配：1078 收流（Netty）→ 流调度 → HTTP-FLV / 对讲（Web 端口）→ 可选 RTMP 转推、视频转发（ZLMediaKit）。
@@ -150,6 +153,21 @@ public class MediaConfiguration {
                 guard, props.getTalk(), gb::getIfAvailable);
     }
 
+
+    // ======================= 国标级联 =======================
+
+    /** 国标级联的推流：1078 流经视频转发那条链路进 ZLMediaKit，再封成 PS/RTP 推给上级国标平台。 */
+    @Bean(destroyMethod = "close")
+    ZlmCascadeMedia cascadeMedia(ForwardManager manager, ZlmClient zlm, ForwardSettingsSource settings,
+                                 ObjectProvider<GbMediaSettingsSource> gb, HubProperties hub, Clock clock,
+                                 MediaProperties props) {
+        Supplier<String> mediaIp = () -> {
+            GbMediaSettingsSource g = gb.getIfAvailable();
+            return g != null ? g.get().mediaIp() : hub.getPublicHost();
+        };
+        return new ZlmCascadeMedia(manager, zlm, settings, mediaIp, clock, props.getCascadeTimeout(),
+                task -> Thread.ofVirtual().name("vh-cascade-media").start(task));
+    }
     /** 指标：当前流数、观看人数、入流字节（Prometheus 里用 rate() 算带宽）。 */
     @Bean
     MeterBinder mediaMeters(StreamManager streams, IngestServer ingest) {

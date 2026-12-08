@@ -9,6 +9,9 @@ import io.github.xiaowuiot.vehicle.core.ops.LinkStatusProvider;
 import io.github.xiaowuiot.vehicle.integration.forward.ForwardService;
 import io.github.xiaowuiot.vehicle.integration.forward.ForwardTarget;
 import io.github.xiaowuiot.vehicle.integration.forward.ForwardTargetRepository;
+import io.github.xiaowuiot.vehicle.integration.gb28181.GbCascadeService;
+import io.github.xiaowuiot.vehicle.integration.gb28181.GbCascadeUpstream;
+import io.github.xiaowuiot.vehicle.integration.gb28181.GbCascadeUpstreamRepository;
 import io.github.xiaowuiot.vehicle.integration.jt809.Jt809LinkConfig;
 import io.github.xiaowuiot.vehicle.integration.jt809.Jt809LinkConfigRepository;
 import io.github.xiaowuiot.vehicle.integration.jt809.lower.Jt809LowerService;
@@ -38,11 +41,14 @@ public class IntegrationLinkStatus implements LinkStatusProvider {
     private final ObjectProvider<ForwardService> forward;
     private final ObjectProvider<Jt809LowerService> lower;
     private final ObjectProvider<Jt809UpperService> upper;
+    private final GbCascadeUpstreamRepository gbUpstreams;
+    private final ObjectProvider<GbCascadeService> gbCascade;
 
     public IntegrationLinkStatus(PushTargetRepository pushTargets, ForwardTargetRepository forwardTargets,
                                  Jt809LinkConfigRepository jt809Links, ObjectProvider<PushDispatcher> push,
                                  ObjectProvider<ForwardService> forward, ObjectProvider<Jt809LowerService> lower,
-                                 ObjectProvider<Jt809UpperService> upper) {
+                                 ObjectProvider<Jt809UpperService> upper, GbCascadeUpstreamRepository gbUpstreams,
+                                 ObjectProvider<GbCascadeService> gbCascade) {
         this.pushTargets = pushTargets;
         this.forwardTargets = forwardTargets;
         this.jt809Links = jt809Links;
@@ -50,6 +56,8 @@ public class IntegrationLinkStatus implements LinkStatusProvider {
         this.forward = forward;
         this.lower = lower;
         this.upper = upper;
+        this.gbUpstreams = gbUpstreams;
+        this.gbCascade = gbCascade;
     }
 
     @Override
@@ -61,6 +69,7 @@ public class IntegrationLinkStatus implements LinkStatusProvider {
         upper.ifAvailable(u -> u.sessions().forEach(s -> out.add(new LinkStatus("jt809-upper",
                 String.valueOf(s.subordinateId()), s.name(), s.downLinkConnected() ? State.UP : State.DEGRADED,
                 Messages.get("ops.jt809Upper.detail", s.remoteAddress(), s.locations()), s.lastActiveAt()))));
+        gbCascade.ifAvailable(g -> gbUpstreams.findAll().forEach(u -> out.add(gbCascade(g, u))));
         return out;
     }
 
@@ -101,6 +110,29 @@ public class IntegrationLinkStatus implements LinkStatusProvider {
         }
         return new LinkStatus("forward", id, t.getName(), state,
                 Messages.get("ops.forward.detail", r.online(), r.links()), null);
+    }
+
+    static LinkStatus gbCascade(GbCascadeService service, GbCascadeUpstream u) {
+        String id = String.valueOf(u.getId());
+        if (!u.isEnabled()) {
+            return new LinkStatus("gb28181-cascade", id, u.getName(), State.STOPPED, null, null);
+        }
+        var st = service.runtime(u.getId()).orElse(null);
+        if (st == null) {
+            return new LinkStatus("gb28181-cascade", id, u.getName(), State.DOWN, service.status().startError(), null);
+        }
+        State state = switch (st.state()) {
+            case REGISTERED -> st.keepaliveMisses() > 0 ? State.DEGRADED : State.UP;
+            case CONNECTING, REGISTERING -> State.DEGRADED;
+            default -> State.DOWN;
+        };
+        String detail = Messages.get("ops.gbCascade.detail", service.plays(u.getId()).size(), st.subscriptions());
+        if (state != State.UP && st.reason() != null) {
+            detail = detail + " · " + st.reason();
+        }
+        long at = st.registeredAt() > 0 ? st.registeredAt() : 0;
+        return new LinkStatus("gb28181-cascade", id, u.getName(), state, detail,
+                at > 0 ? java.time.Instant.ofEpochMilli(at) : null);
     }
 
     static LinkStatus lower(Jt809LowerService service, Jt809LinkConfig c) {

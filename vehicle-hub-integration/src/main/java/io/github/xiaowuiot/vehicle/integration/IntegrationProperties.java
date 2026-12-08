@@ -22,6 +22,7 @@ public class IntegrationProperties {
     private Push push = new Push();
     private Forward forward = new Forward();
     private Jt809 jt809 = new Jt809();
+    private Gb28181Cascade gb28181Cascade = new Gb28181Cascade();
     private Outbound outbound = new Outbound();
 
     /**
@@ -125,6 +126,26 @@ public class IntegrationProperties {
         private MockUpper mockUpper = new MockUpper();
     }
 
+
+    /**
+     * GB/T 28181 级联（作为下级平台注册到上级国标平台）{@code vh.integration.gb28181-cascade.*}。上级在后台配置；
+     * 没有启用的上级时不占端口。
+     */
+    @Data
+    public static class Gb28181Cascade {
+        private boolean enabled = true;
+        /** 本地 SIP 端口（UDP）；走 TCP 的上级由本平台主动连过去。和设备接入的 5060 分开 */
+        private int port = 5061;
+        /** 只监听某个地址，空表示所有网卡 */
+        private String bindAddress;
+        /** Via、Contact 里写的本平台地址（上级能访问到的地址，NAT 后面填公网地址），空表示用 {@code vh.public-host} */
+        private String host;
+        /** 收到上级 INVITE 后最多等多久准备好推流，超时回 408；要比上级等 INVITE 应答的时间短 */
+        private Duration inviteTimeout = Duration.ofSeconds(9);
+        /** 位置订阅的最小上报间隔，上级要求更短的按这个发 */
+        private int minPositionInterval = 5;
+        private String userAgent = "vehicle-hub";
+    }
     /** 作为上级平台接收下级平台接入。 */
     @Data
     public static class Upper {

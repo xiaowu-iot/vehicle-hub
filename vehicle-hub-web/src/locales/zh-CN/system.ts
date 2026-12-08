@@ -201,6 +201,8 @@ export default {
     'forward:manage': '管理 808 转发',
     'jt809:view': '查看 809 链路',
     'jt809:manage': '管理 809 链路',
+    'gbcascade:view': '查看国标级联',
+    'gbcascade:manage': '管理国标级联',
     'ai:use': '使用 AI 助手',
     'ai:manage': '管理模型接入',
     'agent:manage': '管理 Agent',

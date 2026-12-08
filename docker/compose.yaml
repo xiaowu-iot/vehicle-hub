@@ -46,6 +46,7 @@ services:
       - "7815:7815"   # HJ 1239
       - "5060:5060/udp"   # GB/T 28181 SIP
       - "5060:5060/tcp"
+      - "5061:5061/udp"   # GB/T 28181 级联（作为下级平台连上级）
     volumes:
       - vh-data:/app/data
       - vh-logs:/app/logs

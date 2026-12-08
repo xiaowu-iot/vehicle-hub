@@ -203,6 +203,8 @@ export default {
     'forward:manage': 'Manage 808 forwarding',
     'jt809:view': 'View 809 links',
     'jt809:manage': 'Manage 809 links',
+    'gbcascade:view': 'View GB/T 28181 cascading',
+    'gbcascade:manage': 'Manage GB/T 28181 cascading',
     'ai:use': 'Use AI assistant',
     'ai:manage': 'Manage model access',
     'agent:manage': 'Manage agents',
