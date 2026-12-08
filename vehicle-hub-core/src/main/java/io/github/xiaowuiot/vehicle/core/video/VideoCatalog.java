@@ -20,7 +20,7 @@ public interface VideoCatalog {
      * 一辆有视频的车。
      *
      * @param terminalId 主终端的终端号
-     * @param channels   视频通道数（终端上配置的，没配置用终端型号的），逻辑通道号 1~channels
+     * @param channels   视频通道数（终端上配置的优先，其次终端型号，都没配按 4 路），逻辑通道号 1~channels
      */
     record VideoVehicle(long vehicleId, String plateNo, Long orgId, String terminalId, int channels) {
     }
@@ -28,7 +28,7 @@ public interface VideoCatalog {
     /** 全部组织 */
     List<Org> orgs();
 
-    /** 绑了主终端、视频通道数大于 0 的车 */
+    /** 绑了主终端、有视频的车（终端上把视频通道数配成 0 的不算） */
     List<VideoVehicle> vehicles();
 
     /** 没有平台模块时：没有车 */
