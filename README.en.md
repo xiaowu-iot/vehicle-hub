@@ -15,6 +15,8 @@ Device access → live monitoring → alarm handling → video → data push →
 
 </div>
 
+<p align="center"><img src="docs/images/screen.en.jpg" alt="Command screen" width="100%"></p>
+
 ## Highlights
 
 - **Full coverage of the standard protocols**: JT/T 808 (2011 / 2013 / 2019 mixed), JT/T 1078 audio and video, JT/T 809 platform interconnection, active safety (Jiangsu, Guangdong, Zhejiang, Sichuan and other regional standards), GB/T 19056 driving recorders, GB/T 32960 new energy vehicles, HJ 1239 heavy-duty diesel vehicles, GB/T 28181 (2016 / 2022) vehicle PTZ cameras, dome cameras and NVRs
@@ -25,6 +27,25 @@ Device access → live monitoring → alarm handling → video → data push →
 - **Visual terminal operations**: grouped parameter settings, 1078 video settings, remote control and per-terminal OTA, without memorizing parameter IDs
 - **Start with one jar, split when you grow**: runs standalone on embedded H2, switch to MySQL 8 for production; access, media, platform, integration and AI enabled by role
 - **Bilingual**: UI, API messages and documentation in Chinese and English
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/monitor.en.jpg" alt="Live monitor"><br><p align="center">Live monitor: vehicle list, map, vehicle details, video and commands</p></td>
+    <td width="50%"><img src="docs/images/track.en.jpg" alt="Track playback"><br><p align="center">Track playback: speed chart, stops, variable-speed replay</p></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/alarms.en.jpg" alt="Alarms"><br><p align="center">Alarms: terminal alarms, platform rules and active safety in one place</p></td>
+    <td width="50%"><img src="docs/images/ops.en.jpg" alt="Platform monitor"><br><p align="center">Platform monitor: node roles, host and JVM, message totals, third-party links</p></td>
+  </tr>
+</table>
+
+## Architecture
+
+<p align="center"><img src="docs/images/architecture.en.png" alt="vehicle-hub architecture" width="100%"></p>
+
+Terminals come in through the access and media roles and are turned into events on the event bus; the platform, integration and AI roles each subscribe to it. On a single machine all roles run in one jar; as load grows, start several instances of the same jar, each with only some roles enabled. See [architecture](docs/en/architecture.md).
 
 ## Quick start
 

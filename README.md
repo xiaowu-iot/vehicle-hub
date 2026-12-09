@@ -15,6 +15,8 @@
 
 </div>
 
+<p align="center"><img src="docs/images/screen.jpg" alt="监控指挥大屏" width="100%"></p>
+
 ## 亮点
 
 - **标准协议全覆盖**：JT/T 808（2011 / 2013 / 2019 混接）、JT/T 1078 音视频、JT/T 809 上下级平台、主动安全（苏标、粤标、浙标、川标等地方标准）、GB/T 19056 行驶记录仪、GB/T 32960 新能源车、HJ 1239 重型柴油车、GB/T 28181（2016 / 2022）车载云台、球机、NVR
@@ -25,6 +27,25 @@
 - **终端运维可视化**：参数分组设置、1078 视频配置、远程控制、单台远程升级，不用记参数 ID
 - **一个 jar 起步，可拆分部署**：内置 H2 单机即可运行，生产切 MySQL 8；接入、媒体、平台、互联、AI 按角色启用
 - **中英文双语**：界面、接口返回信息、文档都提供中英文
+
+## 界面预览
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/monitor.jpg" alt="实时监控"><br><p align="center">实时监控：车辆列表、地图、车辆详情、视频和指令</p></td>
+    <td width="50%"><img src="docs/images/track.jpg" alt="轨迹回放"><br><p align="center">轨迹回放：速度曲线、停留点、倍速播放</p></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/alarms.jpg" alt="报警处置"><br><p align="center">报警处置：终端报警、平台规则、主动安全统一处理</p></td>
+    <td width="50%"><img src="docs/images/ops.jpg" alt="平台监控"><br><p align="center">平台监控：节点角色、主机和 JVM、报文累计、三方通信状态</p></td>
+  </tr>
+</table>
+
+## 架构
+
+<p align="center"><img src="docs/images/architecture.png" alt="vehicle-hub 整体架构" width="100%"></p>
+
+终端经接入层、媒体层进来，统一变成事件发到事件总线，平台、互联、AI 各自订阅。单机时这些角色都在一个 jar 里，规模大了同一个 jar 起多份、每份只开一部分角色。详见 [架构说明](docs/architecture.md)。
 
 ## 快速开始
 
