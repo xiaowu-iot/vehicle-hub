@@ -54,6 +54,7 @@ public class Jt808CommandGateway implements CommandGateway, AutoCloseable {
     private final EventBus bus;
     private final DeviceResolver resolver;
     private final Clock clock;
+    private final LateReplies lateReplies;
     private final ExecutorService callbacks = Executors.newThreadPerTaskExecutor(
             Thread.ofVirtual().name("vh-command-", 0).factory());
 
@@ -63,7 +64,7 @@ public class Jt808CommandGateway implements CommandGateway, AutoCloseable {
     public Jt808CommandGateway(Supplier<Jt808CommandSender> sender, SessionManager sessions,
                                Jt808CommandTranslator translator, Jt808ReplyTranslator replies,
                                AttachmentRequests attachmentRequests, EventBus bus, DeviceResolver resolver,
-                               Clock clock) {
+                               LateReplies lateReplies, Clock clock) {
         this.sender = sender;
         this.sessions = sessions;
         this.translator = translator;
@@ -71,6 +72,7 @@ public class Jt808CommandGateway implements CommandGateway, AutoCloseable {
         this.attachmentRequests = attachmentRequests;
         this.bus = bus;
         this.resolver = resolver;
+        this.lateReplies = lateReplies;
         this.clock = clock;
     }
 
@@ -89,9 +91,9 @@ public class Jt808CommandGateway implements CommandGateway, AutoCloseable {
                 .toMillis();
         log.debug("下发 {} → {}：{}", command.displayName(), terminalId, requests);
         // 多条消息（多边形、路线）依次下发：前一条成功才发下一条，结果取最后一条或第一条失败的
-        CompletableFuture<CommandReply> chain = dispatch(terminalId, requests.getFirst(), timeoutMillis);
+        CompletableFuture<CommandReply> chain = dispatch(terminalId, command, requests.getFirst(), timeoutMillis);
         for (Jt808Request next : requests.subList(1, requests.size())) {
-            chain = chain.thenCompose(reply -> reply.success() ? dispatch(terminalId, next, timeoutMillis)
+            chain = chain.thenCompose(reply -> reply.success() ? dispatch(terminalId, command, next, timeoutMillis)
                     : CompletableFuture.completedFuture(reply));
         }
         // 直接以 BizException 结束（不包一层 CompletionException），调用方 exceptionally 里拿到的就是错误码
@@ -141,12 +143,21 @@ public class Jt808CommandGateway implements CommandGateway, AutoCloseable {
         return requests;
     }
 
-    private CompletableFuture<CommandReply> dispatch(String terminalId, Jt808Request request, long timeoutMillis) {
+    private CompletableFuture<CommandReply> dispatch(String terminalId, DeviceCommand command, Jt808Request request,
+                                                     long timeoutMillis) {
         Jt808CommandSender s = sender.get();
+        lateReplies.sending(terminalId, request.messageId());
         CompletableFuture<Jt808Message> future = request.body() instanceof Jt808Body body
                 // 升级包、长文本、多边形可能超过 1023 字节，协议库按需分包并做发送窗口流控；不超长时等同普通下发
                 ? s.sendLarge(terminalId, request.messageId(), body, timeoutMillis, TimeUnit.MILLISECONDS)
                 : s.send(terminalId, request.messageId(), request.body(), timeoutMillis, TimeUnit.MILLISECONDS);
+        future.whenComplete((reply, error) -> {
+            if (error != null && unwrap(error) instanceof TimeoutException) {
+                // 超时后终端还可能回应答（比如先去连推流地址），记下来，晚到的应答打日志而不是悄悄丢掉
+                lateReplies.timedOut(terminalId, request.messageId(), command.displayName(),
+                        Duration.ofMillis(timeoutMillis));
+            }
+        });
         return future.thenApply(reply -> replies.translate(terminalId, request.messageId(), reply, clock.instant()));
     }
 

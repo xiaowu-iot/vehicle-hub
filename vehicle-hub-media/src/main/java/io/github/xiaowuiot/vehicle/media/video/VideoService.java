@@ -168,7 +168,7 @@ public class VideoService {
         StreamManager.Opened opened = streams.open(spec);
         StreamSession s = opened.session();
         boolean streaming = s.publishing();
-        await(s.started(), spec.purpose());
+        await(s.started(), spec.purpose(), signaling.target(spec));
         StreamId id = s.id();
         var token = tokens.issue(id, scope);
         boolean talk = scope == PlayTokenService.Scope.TALK;
@@ -186,8 +186,16 @@ public class VideoService {
                         .orElse(null));
     }
 
-    /** 等终端应答，把各种失败统一成 BizException。 */
     private CommandReply await(CompletableFuture<CommandReply> future, String what) {
+        return await(future, what, null);
+    }
+
+    /**
+     * 等终端应答，把各种失败统一成 BizException。
+     *
+     * @param target 开流时下发的推流地址，终端拒绝时提示一下（连不上推流地址的终端也回「失败」）；不是开流传 null
+     */
+    private CommandReply await(CompletableFuture<CommandReply> future, String what, String target) {
         Duration wait = signaling.timeout().plusSeconds(2);
         CommandReply reply;
         try {
@@ -203,6 +211,8 @@ public class VideoService {
         if (!reply.success()) {
             throw reply.status() == CommandReply.Status.UNSUPPORTED
                     ? BizException.i18n(CommonError.COMMAND_UNSUPPORTED, "media.video.unsupported", what)
+                    : target != null
+                    ? BizException.i18n(CommonError.COMMAND_REJECTED, "media.video.startRejected", what, reply.status(), target)
                     : BizException.i18n(CommonError.COMMAND_REJECTED, "media.video.rejected", what, reply.status());
         }
         return reply;

@@ -13,7 +13,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 
@@ -53,7 +55,25 @@ public class StreamSignaling {
         if (g == null) {
             return CompletableFuture.failedFuture(unavailable());
         }
-        return g.send(spec.terminalId(), startCommand(spec), timeout);
+        // 终端连不上下发的推流地址时，往往表现为应答超时：把地址带进错误信息，一眼能看出是不是地址配错了
+        Locale locale = Messages.locale();
+        String target = target(spec);
+        return g.send(spec.terminalId(), startCommand(spec), timeout)
+                .exceptionallyCompose(e -> CompletableFuture.failedFuture(withTarget(e, target, locale)));
+    }
+
+    /** 开流指令里下发给终端的推流地址 {@code host:port}。 */
+    public String target(StreamSpec spec) {
+        int port = spec instanceof StreamSpec.Playback ? endpoint.playbackPort() : endpoint.livePort();
+        return endpoint.host() + ":" + port;
+    }
+
+    static Throwable withTarget(Throwable e, String target, Locale locale) {
+        Throwable t = e instanceof CompletionException && e.getCause() != null ? e.getCause() : e;
+        if (t instanceof BizException b && b.getError() == CommonError.COMMAND_TIMEOUT) {
+            return new BizException(b.getError(), Messages.get(locale, "media.stream.startTimeout", b.getMessage(), target));
+        }
+        return e;
     }
 
     /** 让终端停推，只发不等。终端不在线就算了：它下线时推流连接也断了。 */

@@ -45,8 +45,11 @@ public class MediaProperties {
     /** 推流连接多久没数据就断开。 */
     private Duration readTimeout = Duration.ofSeconds(30);
 
-    /** 等终端应答 0x9101 / 0x9201 / 0x9205 的超时。 */
-    private Duration commandTimeout = Duration.ofSeconds(10);
+    /**
+     * 等终端应答 0x9101 / 0x9201 / 0x9205 的超时。有的终端先去连推流地址，连上或连不上之后才回应答，
+     * 连不上时要等 TCP 连接超时，10 秒常常不够。
+     */
+    private Duration commandTimeout = Duration.ofSeconds(15);
 
     /**
      * 国标级联点播从收到上级 INVITE 到开好发送端最多等多久（终端应答 + 推流 + ZLMediaKit 出流）。

@@ -88,6 +88,12 @@ public class CoreAutoConfiguration {
         return Messages.source();
     }
 
+    /** vh.public-host 还是回环地址时，启动完成后提醒一次。 */
+    @Bean
+    PublicHostCheck publicHostCheck(HubProperties props) {
+        return new PublicHostCheck(props);
+    }
+
     @Bean
     @ConditionalOnMissingBean
     Clock clock() {

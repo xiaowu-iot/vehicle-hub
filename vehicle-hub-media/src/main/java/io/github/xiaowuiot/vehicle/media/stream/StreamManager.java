@@ -123,7 +123,8 @@ public class StreamManager {
         }
         reply.whenComplete((r, error) -> {
             if (error != null || !r.success()) {
-                log.info("{} 开流失败：{}", session.id(), error != null ? rootMessage(error) : "终端应答 " + r.status());
+                log.info("{} 开流失败：{}", session.id(), error != null ? rootMessage(error)
+                        : "终端应答 " + r.status() + "（下发的推流地址 " + signaling.target(session.spec()) + "）");
                 close(session, CloseReason.START_FAILED);
             } else {
                 lock.lock();

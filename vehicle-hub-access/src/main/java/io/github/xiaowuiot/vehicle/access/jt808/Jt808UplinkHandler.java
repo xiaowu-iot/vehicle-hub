@@ -5,6 +5,7 @@ import io.github.xiaowuiot.protocol.codec.util.RateLimitedLog;
 import io.github.xiaowuiot.protocol.jt808.Jt808Message;
 import io.github.xiaowuiot.protocol.jt808.MessageId;
 import io.github.xiaowuiot.protocol.jt808.body.DriverInfo;
+import io.github.xiaowuiot.protocol.jt808.body.GeneralResponse;
 import io.github.xiaowuiot.protocol.jt808.body.Location;
 import io.github.xiaowuiot.protocol.jt808.body.LocationBatch;
 import io.github.xiaowuiot.protocol.jt808.body.LocationQueryResponse;
@@ -13,6 +14,7 @@ import io.github.xiaowuiot.protocol.jt808.body.PassThrough;
 import io.github.xiaowuiot.protocol.jt808.body.Recorder;
 import io.github.xiaowuiot.protocol.jt808.body.UpgradeResult;
 import io.github.xiaowuiot.protocol.jt808.server.Jt808MessageListener;
+import io.github.xiaowuiot.vehicle.access.command.LateReplies;
 import io.github.xiaowuiot.vehicle.access.session.DeviceResolver;
 import io.github.xiaowuiot.vehicle.access.support.BlockingTasks;
 import io.github.xiaowuiot.vehicle.access.support.Values;
@@ -30,7 +32,6 @@ import io.github.xiaowuiot.vehicle.core.model.DriverIdentity;
 import io.github.xiaowuiot.vehicle.core.model.Position;
 import io.github.xiaowuiot.vehicle.core.model.SafetyAlarm;
 import io.github.xiaowuiot.vehicle.core.storage.FileStore;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.LoggerFactory;
 
@@ -53,14 +54,13 @@ import java.util.concurrent.CompletionStage;
  * </ul>
  * <p>
  * 终端对指令的应答（0x0001、0x0104、0x0201……）也会交到这里（协议库的 notifyResponses），返回值被忽略、不回应答；
- * 目前只取 0x0201 里的位置，其余应答由指令网关处理。
+ * 目前只取 0x0201 里的位置，其余应答由指令网关处理；0x0001 另外看一眼是不是指令超时后才到的（{@link LateReplies}）。
  * <p>
  * 0x0108 升级结果通知不是协议库意义上的应答（没有流水号、不对应等待中的指令），以 {@link CommandReplied} 发布。
  * <p>
  * 没列出的消息（事件报告、提问应答、CAN 数据……）不产生事件，协议库按是否认识该消息回成功或不支持。
  */
 @Slf4j
-@RequiredArgsConstructor
 public class Jt808UplinkHandler implements Jt808MessageListener {
 
     private static final CompletableFuture<Void> DONE = CompletableFuture.completedFuture(null);
@@ -73,6 +73,24 @@ public class Jt808UplinkHandler implements Jt808MessageListener {
     private final FileStore fileStore;
     private final BlockingTasks blockingTasks;
     private final Clock clock;
+    private final LateReplies lateReplies;
+
+    public Jt808UplinkHandler(EventBus bus, DeviceResolver resolver, LocationTranslator translator, FileStore fileStore,
+                              BlockingTasks blockingTasks, Clock clock) {
+        this(bus, resolver, translator, fileStore, blockingTasks, clock, new LateReplies(clock));
+    }
+
+    /** @param lateReplies 和指令网关共用：网关记下超时的指令，这里收到晚到的通用应答时打日志 */
+    public Jt808UplinkHandler(EventBus bus, DeviceResolver resolver, LocationTranslator translator, FileStore fileStore,
+                              BlockingTasks blockingTasks, Clock clock, LateReplies lateReplies) {
+        this.bus = bus;
+        this.resolver = resolver;
+        this.translator = translator;
+        this.fileStore = fileStore;
+        this.blockingTasks = blockingTasks;
+        this.clock = clock;
+        this.lateReplies = lateReplies;
+    }
 
     @Override
     public CompletionStage<Void> onMessage(Session session, Jt808Message message) {
@@ -109,6 +127,11 @@ public class Jt808UplinkHandler implements Jt808MessageListener {
                 }
                 case Recorder.Upload r -> {
                     bus.publish(new RecorderReported(device, r.cmd, RecorderData.parse(r.block), now));
+                    yield DONE;
+                }
+                // 通用应答：等着的指令已经由协议库完成；指令超时后才到的，交给 LateReplies 打日志
+                case GeneralResponse g -> {
+                    lateReplies.onGeneralReply(session.getDeviceId(), g.getReplyMsgId(), g.getResult());
                     yield DONE;
                 }
                 case UpgradeResult u -> {

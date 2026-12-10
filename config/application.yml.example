@@ -41,6 +41,8 @@ vh:
     port: 7810
     # 无人观看多久关流
     idle-timeout: 30s
+    # 等终端应答开流 / 回放指令的时间。有的终端先去连推流地址，连上或连不上之后才回应答
+    command-timeout: 15s
     max-streams: 200
     relay:
       # 开启后每路视频同时转推到 ZLMediaKit / SRS，可以提供 HLS、WebRTC
