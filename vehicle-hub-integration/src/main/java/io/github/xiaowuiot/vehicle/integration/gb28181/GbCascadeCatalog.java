@@ -6,6 +6,7 @@ import io.github.xiaowuiot.vehicle.core.device.DeviceRef;
 import io.github.xiaowuiot.vehicle.core.i18n.Messages;
 import io.github.xiaowuiot.vehicle.core.model.Position;
 import io.github.xiaowuiot.vehicle.core.video.VideoCatalog;
+import io.github.xiaowuiot.vehicle.core.video.VideoChannel;
 import io.github.xiaowuiot.vehicle.integration.gb28181.GbCascadeCodes.Kind;
 import io.github.xiaowuiot.vehicle.integration.gb28181.GbCascadeCodes.Ref;
 
@@ -73,7 +74,7 @@ public class GbCascadeCatalog {
 
     /** 范围内的通道总数（设备信息应答用，不分配编码） */
     public int channelCount(CascadeConfig c) {
-        return vehicles(c).stream().mapToInt(VideoCatalog.VideoVehicle::channels).sum();
+        return vehicles(c).stream().mapToInt(v -> v.channels().size()).sum();
     }
 
     /**
@@ -104,8 +105,8 @@ public class GbCascadeCatalog {
             if (c.tree()) {
                 wanted.add(new Ref(Kind.VEHICLE, GbCascadeCodes.vehicleRef(v.vehicleId())));
             }
-            for (int ch = 1; ch <= v.channels(); ch++) {
-                wanted.add(new Ref(Kind.CHANNEL, GbCascadeCodes.channelRef(v.vehicleId(), ch)));
+            for (VideoChannel vc : v.channels()) {
+                wanted.add(new Ref(Kind.CHANNEL, GbCascadeCodes.channelRef(v.vehicleId(), vc.no())));
             }
         }
         Map<String, Integer> serial = codes.ensure(wanted);
@@ -137,10 +138,10 @@ public class GbCascadeCatalog {
             }
             Position p = positions.get(v.vehicleId());
             boolean on = online.test(v.terminalId());
-            for (int ch = 1; ch <= v.channels(); ch++) {
+            for (VideoChannel vc : v.channels()) {
                 String code = GbCascadeCodes.code(c.codePrefix(), c.channelType(),
-                        serial.get(GbCascadeCodes.key(Kind.CHANNEL, GbCascadeCodes.channelRef(v.vehicleId(), ch))));
-                out.add(channelEntry(c, v, ch, code, parent, on, p));
+                        serial.get(GbCascadeCodes.key(Kind.CHANNEL, GbCascadeCodes.channelRef(v.vehicleId(), vc.no()))));
+                out.add(channelEntry(c, v, vc.no(), code, parent, on, p));
             }
         }
         return out;
@@ -197,7 +198,7 @@ public class GbCascadeCatalog {
         String[] parts = ref.get().refKey().split(":");
         long vehicleId = Long.parseLong(parts[0]);
         int channel = Integer.parseInt(parts[1]);
-        return vehicles(c).stream().filter(v -> v.vehicleId() == vehicleId && channel <= v.channels())
+        return vehicles(c).stream().filter(v -> v.vehicleId() == vehicleId && v.hasChannel(channel))
                 .findFirst().map(v -> new Channel(v, channel, code));
     }
 
@@ -238,7 +239,8 @@ public class GbCascadeCatalog {
                     || p.gpsTime().isBefore(now.minus(POSITION_MAX_AGE))) {
                 continue;
             }
-            for (int ch = 1; ch <= v.channels(); ch++) {
+            for (VideoChannel vc : v.channels()) {
+                int ch = vc.no();
                 if (onlyChannel != null && onlyChannel != ch) {
                     continue;
                 }

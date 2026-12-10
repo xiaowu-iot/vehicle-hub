@@ -7,8 +7,9 @@ import { videoApi } from '@/api/video'
 import { ApiError } from '@/api/http'
 import { usePermission } from '@/composables/usePermission'
 import { useTalk } from '@/composables/useTalk'
-import { videoChannelsOf } from '@/composables/useVideoChannels'
+import { channelRange, videoChannelsOf } from '@/composables/useVideoChannels'
 import type { Id } from '@/types/common'
+import type { VideoChannel } from '@/types/ledger'
 import type { CellSource, Recording } from '@/types/video'
 import type { VideoMode } from '@/types/screen'
 import VideoCell from '@/components/video/VideoCell.vue'
@@ -27,7 +28,7 @@ const { can } = usePermission()
 const talk = useTalk()
 
 const RANGES = [30, 60, 180, 720]
-const channelCount = ref(4)
+const channels = shallowRef<VideoChannel[]>(channelRange(4))
 const layout = ref<1 | 4>(4)
 const current = ref(1)
 const rangeMinutes = ref(60)
@@ -39,13 +40,10 @@ const playbackSource = ref<CellSource | null>(null)
 
 const tab = computed({ get: () => props.mode, set: (m: VideoMode) => emit('update:mode', m) })
 
-/** 实时格子：四宫格放前 4 路，单路放当前通道 */
+/** 实时格子：四宫格放前 4 路（按通道列表，可能跳号），单路放当前通道 */
 const liveCells = computed<CellSource[]>(() => {
-  const channels =
-    layout.value === 1
-      ? [current.value]
-      : Array.from({ length: Math.min(4, channelCount.value) }, (_, i) => i + 1)
-  return channels.map((ch) => ({
+  const nos = layout.value === 1 ? [current.value] : channels.value.slice(0, 4).map((c) => c.no)
+  return nos.map((ch) => ({
     key: `${props.vehicleId}-${ch}`,
     title: t('video.channelTitle', { plate: props.plateNo, n: ch }),
     vehicleId: props.vehicleId,
@@ -125,8 +123,8 @@ watch(
     void talk.stop()
     recordings.value = []
     playbackSource.value = null
-    current.value = 1
-    channelCount.value = await videoChannelsOf(id)
+    channels.value = await videoChannelsOf(id)
+    current.value = channels.value[0]?.no ?? 1
     if (props.mode === 'playback') void queryRecordings()
     if (props.autoTalk && can('video:talk')) void toggleTalk()
   },
@@ -182,13 +180,13 @@ onBeforeUnmount(() => void talk.stop())
       <div class="vw__bar">
         <div class="vw__channels">
           <button
-            v-for="ch in channelCount"
-            :key="ch"
+            v-for="ch in channels"
+            :key="ch.no"
             type="button"
-            :class="{ on: layout === 1 && current === ch }"
-            @click="((current = ch), (layout = 1))"
+            :class="{ on: layout === 1 && current === ch.no }"
+            @click="((current = ch.no), (layout = 1))"
           >
-            CH{{ ch }}
+            CH{{ ch.no }}
           </button>
         </div>
         <button type="button" class="vw__grid" :class="{ on: layout === 4 }" @click="layout = 4">
@@ -196,7 +194,7 @@ onBeforeUnmount(() => void talk.stop())
           {{ t('screen.video.quad') }}
         </button>
       </div>
-      <div v-if="!channelCount" class="vw__empty">{{ t('video.live.noChannels') }}</div>
+      <div v-if="!channels.length" class="vw__empty">{{ t('video.live.noChannels') }}</div>
       <div v-else class="vw__cells" :class="`vw__cells--${layout}`">
         <VideoCell v-for="c in liveCells" :key="c.key" :source="c" />
       </div>

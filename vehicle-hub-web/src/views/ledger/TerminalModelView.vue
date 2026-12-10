@@ -7,10 +7,14 @@ import { useList } from '@/composables/useTable'
 import { useFormDialog } from '@/composables/useFormDialog'
 import { confirmAction } from '@/composables/useConfirm'
 import type { Id } from '@/types/common'
-import type { SensorTemplateView, TerminalModelForm, TerminalModelView } from '@/types/ledger'
+import type { SensorTemplateView, TerminalModelForm, TerminalModelView, VideoChannel } from '@/types/ledger'
 import { PROTOCOL_VERSIONS, SAFETY_DIALECTS } from '@/utils/dicts'
+import VideoChannelEditor from '@/components/ledger/VideoChannelEditor.vue'
 
 const { t } = useI18n()
+
+const channelText = (list: VideoChannel[]) =>
+  list.map((c) => (c.ptz ? t('ledger.channels.withPtz', { n: c.no }) : c.no)).join(', ')
 
 const list = useList(() => terminalModelApi.list())
 const templates = shallowRef<SensorTemplateView[]>([])
@@ -19,7 +23,7 @@ const dialog = useFormDialog<TerminalModelForm>({
   model: '',
   protocolVersion: '',
   safetyDialect: '',
-  videoChannels: 0,
+  videoChannelList: [],
   sensorTemplateId: null,
   remark: '',
 })
@@ -37,7 +41,7 @@ function edit(row: TerminalModelView) {
     model: row.model,
     protocolVersion: row.protocolVersion ?? '',
     safetyDialect: row.safetyDialect ?? '',
-    videoChannels: row.videoChannels,
+    videoChannelList: row.videoChannelList.map((c) => ({ ...c })),
     sensorTemplateId: row.sensorTemplateId,
     remark: row.remark ?? '',
   })
@@ -88,7 +92,12 @@ onMounted(async () => {
         <el-table-column :label="t('ledger.field.regionalStandard')" width="120">
           <template #default="{ row }">{{ dialectName(row.safetyDialect) }}</template>
         </el-table-column>
-        <el-table-column prop="videoChannels" :label="t('ledger.model.videoChannels')" width="90" />
+        <el-table-column :label="t('ledger.model.videoChannels')" min-width="120">
+          <template #default="{ row }">
+            <span v-if="row.videoChannelList.length">{{ channelText(row.videoChannelList) }}</span>
+            <span v-else class="muted">—</span>
+          </template>
+        </el-table-column>
         <el-table-column :label="t('ledger.model.sensorTemplate')" min-width="130">
           <template #default="{ row }">{{ templateName(row.sensorTemplateId) }}</template>
         </el-table-column>
@@ -153,8 +162,9 @@ onMounted(async () => {
             <el-option v-for="d in SAFETY_DIALECTS" :key="d.value" :label="d.label" :value="d.value" />
           </el-select>
         </el-form-item>
-        <el-form-item :label="t('ledger.model.videoChannelCount')">
-          <el-input-number v-model="dialog.form.videoChannels" :min="0" :max="64" />
+        <el-form-item :label="t('ledger.model.videoChannels')">
+          <VideoChannelEditor v-model="dialog.form.videoChannelList" />
+          <div class="form-hint">{{ t('ledger.model.channelsHint') }}</div>
         </el-form-item>
         <el-form-item :label="t('ledger.model.sensorTemplate')">
           <el-select v-model="dialog.form.sensorTemplateId" clearable>
@@ -174,3 +184,12 @@ onMounted(async () => {
     </el-dialog>
   </div>
 </template>
+
+<style scoped lang="scss">
+.form-hint {
+  width: 100%;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+}
+</style>

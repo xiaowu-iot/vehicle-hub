@@ -20,15 +20,23 @@ public interface VideoCatalog {
      * 一辆有视频的车。
      *
      * @param terminalId 主终端的终端号
-     * @param channels   视频通道数（终端上配置的优先，其次终端型号，都没配按 4 路），逻辑通道号 1~channels
+     * @param channels   视频通道，按通道号排序（终端上配置的优先，其次终端型号，都没配按 1~4 路）；通道号可以不连续
      */
-    record VideoVehicle(long vehicleId, String plateNo, Long orgId, String terminalId, int channels) {
+    record VideoVehicle(long vehicleId, String plateNo, Long orgId, String terminalId, List<VideoChannel> channels) {
+
+        public VideoVehicle {
+            channels = List.copyOf(channels);
+        }
+
+        public boolean hasChannel(int no) {
+            return channels.stream().anyMatch(c -> c.no() == no);
+        }
     }
 
     /** 全部组织 */
     List<Org> orgs();
 
-    /** 绑了主终端、有视频的车（终端上把视频通道数配成 0 的不算） */
+    /** 绑了主终端、有视频的车（终端上配成没有视频通道的不算） */
     List<VideoVehicle> vehicles();
 
     /** 没有平台模块时：没有车 */

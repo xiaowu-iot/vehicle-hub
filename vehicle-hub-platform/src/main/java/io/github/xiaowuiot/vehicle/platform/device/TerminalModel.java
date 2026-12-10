@@ -21,7 +21,10 @@ public class TerminalModel extends BaseEntity {
     private String protocolVersion;
     /** 主动安全地方标准：SU 苏标、GD 粤标、ZJ 浙标…… */
     private String safetyDialect;
+    /** 视频通道数，0 表示没配。配了 {@link #videoChannelList} 时等于列表长度 */
     private int videoChannels;
+    /** 视频通道列表，如 {@code 1,2,3,5:ptz}；为空时按 {@link #videoChannels} 取 1~N */
+    private String videoChannelList;
     private Long sensorTemplateId;
     private String remark;
 }

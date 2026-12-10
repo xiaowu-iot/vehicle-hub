@@ -164,9 +164,47 @@ class Jt808CommandTranslatorTest {
                             assertThat(b.alarmNo).isEqualTo("0123456789abcdef0123456789abcdef");
                             assertThat(AlarmKeys.encode(b.mark)).isEqualTo(ALARM_KEY);
                         }),
+                // 云台指令协议库里没有消息体类，翻译成字节数组
+                cmd(new DeviceCommand.ControlPtz(5, DeviceCommand.PtzAction.UP, 100), 0x9301,
+                        (byte[] b) -> assertThat(b).containsExactly(5, 1, 100)),
                 cmd(new DeviceCommand.Raw(MessageId.TEXT_MESSAGE, new TextMessage(TextMessage.FLAG_TTS, "原样下发"), null),
                         MessageId.TEXT_MESSAGE, (TextMessage b) -> assertThat(b.getText()).isEqualTo("原样下发"))
         );
+    }
+
+    static Stream<Arguments> ptzActions() {
+        return Stream.of(
+                Arguments.of(DeviceCommand.PtzAction.STOP, 0x9301, new byte[]{6, 0, 0}),
+                Arguments.of(DeviceCommand.PtzAction.UP, 0x9301, new byte[]{6, 1, (byte) 200}),
+                Arguments.of(DeviceCommand.PtzAction.DOWN, 0x9301, new byte[]{6, 2, (byte) 200}),
+                Arguments.of(DeviceCommand.PtzAction.LEFT, 0x9301, new byte[]{6, 3, (byte) 200}),
+                Arguments.of(DeviceCommand.PtzAction.RIGHT, 0x9301, new byte[]{6, 4, (byte) 200}),
+                Arguments.of(DeviceCommand.PtzAction.FOCUS_FAR, 0x9302, new byte[]{6, 0}),
+                Arguments.of(DeviceCommand.PtzAction.FOCUS_NEAR, 0x9302, new byte[]{6, 1}),
+                Arguments.of(DeviceCommand.PtzAction.IRIS_OPEN, 0x9303, new byte[]{6, 0}),
+                Arguments.of(DeviceCommand.PtzAction.IRIS_CLOSE, 0x9303, new byte[]{6, 1}),
+                Arguments.of(DeviceCommand.PtzAction.WIPER_ON, 0x9304, new byte[]{6, 1}),
+                Arguments.of(DeviceCommand.PtzAction.WIPER_OFF, 0x9304, new byte[]{6, 0}),
+                Arguments.of(DeviceCommand.PtzAction.INFRARED_ON, 0x9305, new byte[]{6, 1}),
+                Arguments.of(DeviceCommand.PtzAction.INFRARED_OFF, 0x9305, new byte[]{6, 0}),
+                Arguments.of(DeviceCommand.PtzAction.ZOOM_IN, 0x9306, new byte[]{6, 0}),
+                Arguments.of(DeviceCommand.PtzAction.ZOOM_OUT, 0x9306, new byte[]{6, 1}));
+    }
+
+    @ParameterizedTest(name = "{0} → 0x{1}")
+    @MethodSource("ptzActions")
+    void ptzActionsMapTo9301To9306(DeviceCommand.PtzAction action, int messageId, byte[] body) {
+        assertThat(translator.translate(new DeviceCommand.ControlPtz(6, action, 200))).singleElement()
+                .satisfies(r -> {
+                    assertThat(r.messageId()).isEqualTo(messageId);
+                    assertThat((byte[]) r.body()).containsExactly(body);
+                });
+    }
+
+    @Test
+    void everyPtzActionIsCovered() {
+        assertThat(ptzActions().map(a -> a.get()[0]).collect(Collectors.toSet()))
+                .containsExactlyInAnyOrder((Object[]) DeviceCommand.PtzAction.values());
     }
 
     @SuppressWarnings("unchecked")
@@ -182,7 +220,7 @@ class Jt808CommandTranslatorTest {
 
         assertThat(requests).singleElement().satisfies(r -> {
             assertThat(r.messageId()).isEqualTo(messageId);
-            Object body = r.body() == null ? null
+            Object body = r.body() == null || r.body() instanceof byte[] ? r.body()
                     : TestSupport.roundTrip(Jt808Version.V2019, messageId, (Jt808Body) r.body()).getBody();
             check.accept(body);
         });

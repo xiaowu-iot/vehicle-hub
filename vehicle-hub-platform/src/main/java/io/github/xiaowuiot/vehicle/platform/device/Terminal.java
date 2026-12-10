@@ -34,8 +34,10 @@ public class Terminal extends BaseEntity {
     private String imei;
     private String firmwareVersion;
     private Long modelId;
-    /** 视频通道数（1078 音视频终端）；为空按终端型号，0 表示没有视频 */
+    /** 视频通道数（1078 音视频终端）；为空按终端型号，0 表示没有视频。配了 {@link #videoChannelList} 时等于列表长度 */
     private Integer videoChannels;
+    /** 视频通道列表，如 {@code 1,2,3,5:ptz}（格式见 VideoChannel）；为空时按 {@link #videoChannels} 取 1~N */
+    private String videoChannelList;
     private Long simCardId;
     private String authCode;
     @Enumerated(EnumType.STRING)

@@ -1,5 +1,6 @@
 package io.github.xiaowuiot.vehicle.media.video;
 
+import io.github.xiaowuiot.vehicle.core.command.DeviceCommand;
 import io.github.xiaowuiot.vehicle.media.relay.RtmpRelayListener;
 import io.github.xiaowuiot.vehicle.media.stream.StreamType;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -45,6 +46,15 @@ public final class VideoDtos {
             @Schema(description = "0 主或灾备存储器 1 主存储器 2 灾备存储器") @Min(0) @Max(2) Integer storageType,
             @Schema(description = "0 正常 1 快进 2 关键帧快退 3 关键帧播放 4 单帧上传") @Min(0) @Max(4) Integer playMode,
             @Schema(description = "快进快退倍数：0 无效 1~5 对应 1/2/4/8/16 倍") @Min(0) @Max(5) Integer speed) {
+    }
+
+    @Schema(description = "云台控制（JT/T 1078 0x9301~0x9306）")
+    public record PtzRequest(
+            String terminalId,
+            Long vehicleId,
+            @Schema(description = "逻辑通道号", example = "5") @NotNull @Min(1) @Max(255) Integer channel,
+            @Schema(description = "动作：方向按下时发、松开时发 STOP") @NotNull DeviceCommand.PtzAction action,
+            @Schema(description = "转动速度 0~255，默认 128") @Min(0) @Max(255) Integer speed) {
     }
 
     @Schema(description = "回放控制")

@@ -142,6 +142,19 @@ public class VideoService {
         }
     }
 
+    // ======================= 云台 =======================
+
+    /**
+     * 1078 云台控制：任意逻辑通道都能发（DVR 把 LAN 口的云台机映射到 5、6 号这类跳号的通道也一样），等终端的通用应答。
+     * 不写指令记录：按住方向键会连续发，记下来没有意义。
+     */
+    public void ptz(VideoDtos.PtzRequest req) {
+        String terminalId = resolveTerminal(req.terminalId(), req.vehicleId());
+        int speed = req.speed() == null ? 128 : req.speed();
+        var command = new DeviceCommand.ControlPtz(req.channel(), req.action(), speed);
+        await(signaling.send(terminalId, command), Messages.get("media.video.ptz"));
+    }
+
     // ======================= 状态 =======================
 
     public List<StreamStatus> streams() {

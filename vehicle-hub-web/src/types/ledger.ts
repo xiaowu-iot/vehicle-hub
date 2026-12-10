@@ -64,8 +64,18 @@ export interface TerminalView {
   createdAt: Instant
   /** 终端自己配的视频通道数，空表示按终端型号 */
   videoChannels: number | null
+  /** 终端自己配的视频通道（只配了数量的老数据按 1~N 给出），空表示按终端型号 */
+  videoChannelList: VideoChannel[] | null
   /** 实际生效的通道数（终端优先，其次型号），都没配为空 */
   resolvedVideoChannels: number | null
+  /** 实际生效的通道（终端优先，其次型号），都没配为空（页面按 1~4 路） */
+  resolvedChannels: VideoChannel[] | null
+}
+
+/** 一路视频通道：逻辑通道号可以跳号（如 1、2、3、5），ptz 表示接了云台 */
+export interface VideoChannel {
+  no: number
+  ptz: boolean
 }
 
 export interface TerminalForm {
@@ -82,8 +92,10 @@ export interface TerminalForm {
   status: DeviceStatus
   orgId: Id | ''
   remark: string
-  /** 空表示按终端型号 */
+  /** 只配数量时用（老接口）；页面上用 videoChannelList */
   videoChannels: number | null
+  /** 空表示按终端型号；空数组表示没有视频 */
+  videoChannelList: VideoChannel[] | null
 }
 
 export interface TerminalQuery {
@@ -104,7 +116,10 @@ export interface TerminalModelView {
   model: string
   protocolVersion: string | null
   safetyDialect: string | null
+  /** 通道数，0 表示没配 */
   videoChannels: number
+  /** 通道列表，没配为空数组 */
+  videoChannelList: VideoChannel[]
   sensorTemplateId: Id | null
   remark: string | null
 }
@@ -114,7 +129,8 @@ export interface TerminalModelForm {
   model: string
   protocolVersion: string
   safetyDialect: string
-  videoChannels: number
+  /** 空数组表示没配 */
+  videoChannelList: VideoChannel[]
   sensorTemplateId: Id | null
   remark: string
 }

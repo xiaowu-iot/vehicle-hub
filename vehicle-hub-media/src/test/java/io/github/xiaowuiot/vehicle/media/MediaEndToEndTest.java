@@ -161,6 +161,20 @@ class MediaEndToEndTest {
     }
 
     @Test
+    void ptzGoesToAnyLogicalChannel() throws Exception {
+        // DVR 把 LAN 口的云台机映射到 5 号：跳号的通道也能控
+        post("/api/v1/video/ptz", """
+                {"terminalId": "13800138000", "channel": 5, "action": "LEFT", "speed": 60}
+                """);
+        post("/api/v1/video/ptz", """
+                {"terminalId": "13800138000", "channel": 5, "action": "STOP"}
+                """);
+        assertThat(gateway.commands(DeviceCommand.ControlPtz.class)).containsExactly(
+                new DeviceCommand.ControlPtz(5, DeviceCommand.PtzAction.LEFT, 60),
+                new DeviceCommand.ControlPtz(5, DeviceCommand.PtzAction.STOP, 128));
+    }
+
+    @Test
     void playbackWithoutValidTokenIsForbidden() throws Exception {
         post("/api/v1/video/live", """
                 {"terminalId": "13800138000", "channel": 3}

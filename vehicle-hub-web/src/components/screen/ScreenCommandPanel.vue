@@ -73,7 +73,8 @@ const FLAG_TTS = 1 << 3
 const kind = ref<Kind>('voice')
 const sending = ref(false)
 const result = shallowRef<CommandView | null>(null)
-const channels = ref(4)
+/** 拍照通道：按车辆的视频通道列表（可能跳号） */
+const channels = ref<number[]>([1, 2, 3, 4])
 const form = reactive({
   text: '',
   tts: true,
@@ -170,7 +171,9 @@ watch(
   () => props.vehicleId,
   async (id) => {
     result.value = null
-    channels.value = Math.max(1, await videoChannelsOf(id))
+    const list = (await videoChannelsOf(id)).map((c) => c.no)
+    channels.value = list.length ? list : [1]
+    if (!channels.value.includes(form.channel)) form.channel = channels.value[0]!
   },
   { immediate: true },
 )

@@ -8,6 +8,7 @@ import io.github.xiaowuiot.vehicle.core.config.ConditionalOnHubRole;
 import io.github.xiaowuiot.vehicle.core.config.HubRole;
 import io.github.xiaowuiot.vehicle.core.device.Protocol;
 import io.github.xiaowuiot.vehicle.core.device.SessionRegistry;
+import io.github.xiaowuiot.vehicle.core.video.VideoChannel;
 import io.github.xiaowuiot.vehicle.platform.common.DataScope;
 import io.github.xiaowuiot.vehicle.platform.common.Forms;
 import io.github.xiaowuiot.vehicle.platform.common.PageQuery;
@@ -88,21 +89,32 @@ public class TerminalService {
                                DeviceStatus status,
                                @NotNull Long orgId,
                                @Size(max = 255) String remark,
-                               @Min(0) @Max(64) Integer videoChannels) {
+                               @Min(0) @Max(64) Integer videoChannels,
+                               @Size(max = VideoChannel.MAX_COUNT) List<VideoChannel> videoChannelList) {
 
         /** 导入表格不带的字段沿用档案里原来的值，避免重新导入把页面上配好的清掉 */
         TerminalForm keep(Terminal t) {
+            boolean ownChannels = videoChannels != null || videoChannelList != null;
             return new TerminalForm(terminalId, protocol, protocolVersion,
                     safetyDialect != null ? safetyDialect : t.getSafetyDialect(), deviceNo, makerId, imei, firmwareVersion,
-                    modelId, simCardId, status, orgId, remark, videoChannels != null ? videoChannels : t.getVideoChannels());
+                    modelId, simCardId, status, orgId, remark,
+                    ownChannels ? videoChannels : t.getVideoChannels(),
+                    ownChannels ? videoChannelList : VideoChannel.parse(t.getVideoChannelList()));
         }
     }
 
+    /**
+     * @param videoChannels         终端自己配的通道数，为空表示按型号
+     * @param videoChannelList      终端自己配的通道列表（只配了数量的老数据按 1~N 给出），为空表示按型号
+     * @param resolvedVideoChannels 实际生效的通道数
+     * @param resolvedChannels      实际生效的通道列表：终端自己配的优先，其次型号；都没配为空（页面按 1~4 路）
+     */
     public record TerminalView(long id, String terminalId, Protocol protocol, String protocolVersion,
                                String safetyDialect, String deviceNo, String makerId, String imei, String firmwareVersion, Long modelId, Long simCardId,
                                String simNo, DeviceStatus status, long orgId, Long vehicleId, String plateNo,
                                boolean primaryTerminal, boolean authorized, Instant registeredAt, String remark,
-                               Instant createdAt, Integer videoChannels, Integer resolvedVideoChannels) {
+                               Instant createdAt, Integer videoChannels, List<VideoChannel> videoChannelList,
+                               Integer resolvedVideoChannels, List<VideoChannel> resolvedChannels) {
     }
 
     /**
@@ -234,7 +246,7 @@ public class TerminalService {
                 Optional.ofNullable(row.get("platform.col.protocol")).map(p -> Protocol.valueOf(p.toUpperCase(Locale.ROOT))).orElse(Protocol.JT808),
                 row.get("platform.col.protocolVersion"), null, row.get("platform.col.terminalId"), null, row.get("IMEI"), row.get("platform.col.firmwareVersion"), modelId, simId,
                 Optional.ofNullable(row.get("platform.col.status")).map(DeviceStatus::valueOf).orElse(DeviceStatus.ACTIVE),
-                orgNames.resolve(row.get("platform.col.org"), defaultOrgId), row.get("platform.col.remark"), null));
+                orgNames.resolve(row.get("platform.col.org"), defaultOrgId), row.get("platform.col.remark"), null, null));
         String plate = Vehicle.normalizePlate(row.get("platform.col.boundPlate"));
         return tx.execute(s -> {
             Optional<Terminal> existing = terminals.findByTerminalId(terminalId);
@@ -335,7 +347,7 @@ public class TerminalService {
         t.setImei(form.imei());
         t.setFirmwareVersion(form.firmwareVersion());
         t.setModelId(form.modelId());
-        t.setVideoChannels(form.videoChannels());
+        TerminalChannels.apply(form.videoChannels(), form.videoChannelList(), t::setVideoChannels, t::setVideoChannelList);
         t.setSimCardId(form.simCardId());
         t.setStatus(form.status() == null ? DeviceStatus.ACTIVE : form.status());
         t.setOrgId(form.orgId());
@@ -369,7 +381,7 @@ public class TerminalService {
         }
     }
 
-    private record Lookups(Map<Long, String> plates, Map<Long, String> simNos, Map<Long, Integer> modelChannels) {
+    private record Lookups(Map<Long, String> plates, Map<Long, String> simNos, Map<Long, TerminalModel> models) {
     }
 
     private Lookups lookups(Collection<Terminal> ts) {
@@ -380,25 +392,20 @@ public class TerminalService {
         Map<Long, String> simNos = sims.findAllById(simIds).stream().filter(s -> s.getMsisdn() != null)
                 .collect(Collectors.toMap(SimCard::getId, SimCard::getMsisdn));
         var modelIds = ts.stream().map(Terminal::getModelId).filter(Objects::nonNull).distinct().toList();
-        Map<Long, Integer> modelChannels = models.findAllById(modelIds).stream()
-                .collect(Collectors.toMap(TerminalModel::getId, TerminalModel::getVideoChannels));
-        return new Lookups(plates, simNos, modelChannels);
+        Map<Long, TerminalModel> modelById = models.findAllById(modelIds).stream()
+                .collect(Collectors.toMap(TerminalModel::getId, Function.identity()));
+        return new Lookups(plates, simNos, modelById);
     }
 
     private static TerminalView view(Terminal t, Lookups l) {
+        List<VideoChannel> own = TerminalChannels.ofTerminal(t);
+        List<VideoChannel> resolved = TerminalChannels.resolve(t,
+                t.getModelId() == null ? null : l.models().get(t.getModelId()));
         return new TerminalView(t.getId(), t.getTerminalId(), t.getProtocol(), t.getProtocolVersion(),
                 t.getSafetyDialect(), t.getDeviceNo(), t.getMakerId(), t.getImei(), t.getFirmwareVersion(), t.getModelId(), t.getSimCardId(),
                 l.simNos().get(t.getSimCardId()), t.getStatus(), t.getOrgId(), t.getVehicleId(),
                 l.plates().get(t.getVehicleId()), t.isPrimaryTerminal(), t.getAuthCode() != null,
-                t.getRegisteredAt(), t.getRemark(), t.getCreatedAt(), t.getVideoChannels(), resolvedChannels(t, l));
-    }
-
-    /** 实际生效的通道数：终端自己配的优先，其次型号里配的（大于 0 才算），都没有返回 null */
-    private static Integer resolvedChannels(Terminal t, Lookups l) {
-        if (t.getVideoChannels() != null) {
-            return t.getVideoChannels();
-        }
-        Integer m = t.getModelId() == null ? null : l.modelChannels().get(t.getModelId());
-        return m != null && m > 0 ? m : null;
+                t.getRegisteredAt(), t.getRemark(), t.getCreatedAt(), own == null ? null : own.size(), own,
+                resolved == null ? null : resolved.size(), resolved);
     }
 }

@@ -18,6 +18,7 @@ import io.github.xiaowuiot.vehicle.core.event.HubEvent;
 import io.github.xiaowuiot.vehicle.core.model.Position;
 import io.github.xiaowuiot.vehicle.core.video.CascadeMedia;
 import io.github.xiaowuiot.vehicle.core.video.VideoCatalog;
+import io.github.xiaowuiot.vehicle.core.video.VideoChannel;
 import io.github.xiaowuiot.vehicle.integration.support.VehicleScope;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -91,7 +92,9 @@ class GbCascadeContextTest {
 
                 @Override
                 public List<VideoVehicle> vehicles() {
-                    return List.of(new VideoVehicle(100, "粤B12345", 7L, TERMINAL, 2));
+                    // 通道号跳号：1 号和 5 号（DVR 把 LAN 口的云台机映射到 5 号）
+                    return List.of(new VideoVehicle(100, "粤B12345", 7L, TERMINAL,
+                            List.of(new VideoChannel(1, false), new VideoChannel(5, true))));
                 }
             };
         }
@@ -210,6 +213,7 @@ class GbCascadeContextTest {
         assertThat(channels).hasSize(2);
         assertThat(channels.get(0).name).isEqualTo("粤B12345 通道1");
         assertThat(channels.get(0).ptzType).isEqualTo(3);
+        assertThat(channels.get(1).name).isEqualTo("粤B12345 通道5");
         CatalogItem vehicle = item(catalog, channels.get(0).parentId);
         assertThat(vehicle.name).isEqualTo("粤B12345");
         CatalogItem fleet = item(catalog, vehicle.parentId);
@@ -248,7 +252,7 @@ class GbCascadeContextTest {
         InviteSession tcp = upper.invite(LOCAL, channels.get(1).deviceId, new InviteRequest("10.0.0.9", 20002,
                 "0100000002", MediaTransport.TCP_PASSIVE)).get(10, TimeUnit.SECONDS);
         assertThat(media.started.get(1).transport()).isEqualTo(CascadeMedia.Transport.TCP_CONNECT);
-        assertThat(media.started.get(1).channel()).isEqualTo(2);
+        assertThat(media.started.get(1).channel()).isEqualTo(5);
         assertThat(tcp.answer().transport()).isEqualTo(MediaTransport.TCP_ACTIVE);
         // 这边的流断了（终端掉线）：给上级发 BYE
         media.onEnded.get("send-2").accept("视频流已关闭");

@@ -268,6 +268,37 @@ public sealed interface DeviceCommand {
         }
     }
 
+    /**
+     * 云台控制（0x9301~0x9306），接入模块按动作翻译成对应的消息：
+     * <ul>
+     *   <li>方向、{@link PtzAction#STOP}：0x9301 云台旋转（停止是方向 0）</li>
+     *   <li>聚焦：0x9302 调整焦距；光圈：0x9303；变倍：0x9306</li>
+     *   <li>雨刷：0x9304；红外补光：0x9305</li>
+     * </ul>
+     * 1078 的焦距、光圈、变倍没有「停止」值，按住时发动作、松开时发 0x9301 停止（多数终端停止全部云台动作）。
+     *
+     * @param channel 逻辑通道号
+     * @param speed   云台旋转速度 0~255，只对方向有效
+     */
+    record ControlPtz(int channel, PtzAction action, int speed) implements DeviceCommand {
+
+        public ControlPtz {
+            Objects.requireNonNull(action, "action");
+            speed = Math.clamp(speed, 0, 255);
+        }
+
+        public String displayName() {
+            return Messages.get("core.command.ptz");
+        }
+    }
+
+    /** 1078 云台动作。名字和国标云台的动作一致，页面共用一套文案。 */
+    enum PtzAction {
+        UP, DOWN, LEFT, RIGHT, STOP,
+        FOCUS_FAR, FOCUS_NEAR, IRIS_OPEN, IRIS_CLOSE, ZOOM_IN, ZOOM_OUT,
+        WIPER_ON, WIPER_OFF, INFRARED_ON, INFRARED_OFF
+    }
+
     // ---------------- 主动安全 ----------------
 
     /**

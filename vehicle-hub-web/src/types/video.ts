@@ -31,6 +31,32 @@ export interface PlaybackRequest {
 
 export type PlaybackAction = 'START' | 'PAUSE' | 'STOP' | 'FAST_FORWARD' | 'REWIND' | 'SEEK' | 'KEYFRAME'
 
+/** 1078 云台动作（0x9301~0x9306）；方向和镜头的名字和国标云台一致 */
+export type JtPtzAction =
+  | 'UP'
+  | 'DOWN'
+  | 'LEFT'
+  | 'RIGHT'
+  | 'STOP'
+  | 'FOCUS_FAR'
+  | 'FOCUS_NEAR'
+  | 'IRIS_OPEN'
+  | 'IRIS_CLOSE'
+  | 'ZOOM_IN'
+  | 'ZOOM_OUT'
+  | 'WIPER_ON'
+  | 'WIPER_OFF'
+  | 'INFRARED_ON'
+  | 'INFRARED_OFF'
+
+export interface PtzRequest {
+  terminalId?: string
+  vehicleId?: Id
+  channel: number
+  action: JtPtzAction
+  speed?: number
+}
+
 export interface PlaybackControlRequest {
   action: PlaybackAction
   speed?: number
@@ -120,6 +146,8 @@ export interface CellSource {
   /** live：实时；playback：回放（父组件先调回放接口拿到 PlayView） */
   mode: 'live' | 'playback'
   playView?: PlayView
+  /** 1078 通道接了云台（台账里标的），视频页显示云台面板 */
+  ptz?: boolean
   /** 国标通道：经 ZLMediaKit 播放（没有主子码流、随路声音） */
   gb?: GbCellSource
 }

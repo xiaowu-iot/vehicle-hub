@@ -9,7 +9,14 @@ import { useFormDialog } from '@/composables/useFormDialog'
 import { confirmAction } from '@/composables/useConfirm'
 import { useOrgStore } from '@/stores/org'
 import type { Id } from '@/types/common'
-import type { SimView, TerminalForm, TerminalModelView, TerminalQuery, TerminalView } from '@/types/ledger'
+import type {
+  SimView,
+  TerminalForm,
+  TerminalModelView,
+  TerminalQuery,
+  TerminalView,
+  VideoChannel,
+} from '@/types/ledger'
 import {
   ACCESS_PROTOCOLS,
   deviceStatus,
@@ -18,7 +25,8 @@ import {
   VERSIONS_BY_PROTOCOL,
 } from '@/utils/dicts'
 import { formatTime } from '@/utils/format'
-import { clearVideoChannelCache } from '@/composables/useVideoChannels'
+import { channelRange, clearVideoChannelCache } from '@/composables/useVideoChannels'
+import VideoChannelEditor from '@/components/ledger/VideoChannelEditor.vue'
 import OrgTreeSelect from '@/components/common/OrgTreeSelect.vue'
 import VehicleSelect from '@/components/common/VehicleSelect.vue'
 import TablePager from '@/components/common/TablePager.vue'
@@ -55,6 +63,7 @@ const dialog = useFormDialog<TerminalForm>({
   orgId: '',
   remark: '',
   videoChannels: null,
+  videoChannelList: null,
 })
 const rules = computed<FormRules>(() => ({
   terminalId: [
@@ -92,11 +101,44 @@ const modelDialect = computed(() => {
   const code = models.value.find((m) => m.id === dialog.form.modelId)?.safetyDialect
   return SAFETY_DIALECTS.find((d) => d.value === code)?.label
 })
-/** 视频通道数不填时的提示：显示型号里配的通道数 */
-const channelsPlaceholder = computed(() => {
-  const n = models.value.find((m) => m.id === dialog.form.modelId)?.videoChannels
-  return n ? t('ledger.terminal.channelsByModel', { n }) : t('ledger.terminal.channelsDefault')
+/** 型号里配的通道（没配为空数组） */
+const modelChannels = computed(
+  () => models.value.find((m) => m.id === dialog.form.modelId)?.videoChannelList ?? [],
+)
+/** 按型号时的说明：型号里配的通道，或默认 1~4 路 */
+const channelsByModelText = computed(() =>
+  modelChannels.value.length
+    ? t('ledger.terminal.channelsByModel', { list: channelText(modelChannels.value) })
+    : t('ledger.terminal.channelsDefault'),
+)
+/** 切到「按型号」前勾的通道，切回「单独配置」时恢复 */
+let lastCustom: VideoChannel[] | null = null
+/** 通道来源：按型号（videoChannelList 为空）/ 自定义 */
+const channelMode = computed({
+  get: () => (dialog.form.videoChannelList == null ? 'model' : 'custom'),
+  set: (mode: 'model' | 'custom') => {
+    if (mode === 'model') {
+      lastCustom = dialog.form.videoChannelList
+      dialog.form.videoChannelList = null
+      return
+    }
+    dialog.form.videoChannelList =
+      dialog.form.videoChannelList ??
+      lastCustom ??
+      (modelChannels.value.length ? modelChannels.value.map((c) => ({ ...c })) : channelRange(4))
+  },
 })
+
+function channelText(list: VideoChannel[]) {
+  return list.map((c) => (c.ptz ? t('ledger.channels.withPtz', { n: c.no }) : c.no)).join(', ')
+}
+
+/** 列表里通道数的悬停提示：具体通道号，来自型号的注明 */
+function channelTitle(row: TerminalView) {
+  const list = row.resolvedChannels ?? []
+  const text = list.length ? channelText(list) : t('ledger.channels.none')
+  return row.videoChannelList == null ? `${t('ledger.terminal.channelsInherited')}: ${text}` : text
+}
 /** 正在编辑的终端（打开视频配置用） */
 const editingRow = ref<TerminalView | null>(null)
 
@@ -115,7 +157,13 @@ async function searchSims(keyword: string) {
   sims.value = (await simCardApi.page({ keyword: keyword || undefined, page: 1, size: 30 })).items
 }
 
+function create() {
+  lastCustom = null
+  dialog.open()
+}
+
 function edit(row: TerminalView) {
+  lastCustom = null
   dialog.open(row.id, {
     terminalId: row.terminalId,
     protocol: row.protocol,
@@ -130,7 +178,9 @@ function edit(row: TerminalView) {
     status: row.status,
     orgId: row.orgId,
     remark: row.remark ?? '',
-    videoChannels: row.videoChannels,
+    // 只配了数量的老数据，后端按 1~N 给出列表，保存后就是列表
+    videoChannels: null,
+    videoChannelList: row.videoChannelList ? row.videoChannelList.map((c) => ({ ...c })) : null,
   })
   editingRow.value = row
   if (row.simCardId && row.simNo) {
@@ -251,7 +301,7 @@ onMounted(async () => {
     <div class="vh-card vh-table-card">
       <div class="vh-toolbar">
         <div class="vh-toolbar__left">
-          <el-button v-permission="'device:manage'" type="primary" @click="dialog.open()">
+          <el-button v-permission="'device:manage'" type="primary" @click="create">
             <el-icon><Plus /></el-icon>
             {{ t('ledger.terminal.add') }}
           </el-button>
@@ -281,17 +331,17 @@ onMounted(async () => {
           <template #default="{ row }">{{ modelName(row.modelId) }}</template>
         </el-table-column>
         <el-table-column prop="simNo" :label="t('ledger.terminal.sim')" width="130" />
-        <el-table-column :label="t('ledger.terminal.videoChannels')" width="90">
+        <el-table-column :label="t('ledger.terminal.videoChannels')" width="110">
           <template #default="{ row }">
-            <span v-if="row.videoChannels != null">
-              {{ t('ledger.terminal.channelCount', { n: row.videoChannels }) }}
-            </span>
             <span
-              v-else-if="row.resolvedVideoChannels != null"
-              class="muted"
-              :title="t('ledger.terminal.channelsInherited')"
+              v-if="row.resolvedChannels != null"
+              :class="{ muted: row.videoChannelList == null }"
+              :title="channelTitle(row as TerminalView)"
             >
-              {{ t('ledger.terminal.channelCount', { n: row.resolvedVideoChannels }) }}
+              {{ t('ledger.terminal.channelCount', { n: row.resolvedChannels.length }) }}
+              <el-icon v-if="row.resolvedChannels.some((c: VideoChannel) => c.ptz)" class="ptz-mark">
+                <Aim />
+              </el-icon>
             </span>
             <span v-else class="muted">—</span>
           </template>
@@ -490,17 +540,22 @@ onMounted(async () => {
         </el-form-item>
         <template v-if="dialog.form.protocol === 'JT808'">
           <el-divider content-position="left" class="full">{{ t('ledger.terminal.videoGroup') }}</el-divider>
-          <el-form-item :label="t('ledger.terminal.videoChannels')">
-            <el-input-number
-              v-model="dialog.form.videoChannels"
-              :min="0"
-              :max="64"
-              :value-on-clear="null"
-              :placeholder="channelsPlaceholder"
-              controls-position="right"
-              class="channels-input"
-            />
-            <div class="form-hint">{{ t('ledger.terminal.channelsHint') }}</div>
+          <el-form-item :label="t('ledger.terminal.videoChannels')" class="full">
+            <div class="channels-field">
+              <el-radio-group v-model="channelMode" size="small">
+                <el-radio-button value="model">
+                  {{ t('ledger.terminal.channelsFollowModel') }}
+                </el-radio-button>
+                <el-radio-button value="custom">{{ t('ledger.terminal.channelsCustom') }}</el-radio-button>
+              </el-radio-group>
+              <div v-if="channelMode === 'model'" class="form-hint">{{ channelsByModelText }}</div>
+              <VideoChannelEditor
+                v-else-if="dialog.form.videoChannelList"
+                v-model="dialog.form.videoChannelList"
+                :terminal-id="dialog.editing ? dialog.form.terminalId : undefined"
+              />
+              <div class="form-hint">{{ t('ledger.terminal.channelsHint') }}</div>
+            </div>
           </el-form-item>
           <el-form-item v-if="dialog.editing && editingRow" v-permission="'command:send'">
             <el-button @click="openOps(editingRow, 'video')">
@@ -555,8 +610,17 @@ onMounted(async () => {
 </template>
 
 <style scoped lang="scss">
-.channels-input {
+.channels-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   width: 100%;
+}
+
+.ptz-mark {
+  margin-left: 2px;
+  color: var(--el-color-primary);
+  vertical-align: -2px;
 }
 
 .form-hint {

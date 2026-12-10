@@ -5,6 +5,7 @@ import io.github.xiaowuiot.vehicle.core.i18n.Messages;
 import io.github.xiaowuiot.vehicle.core.common.BizException;
 import io.github.xiaowuiot.vehicle.core.config.ConditionalOnHubRole;
 import io.github.xiaowuiot.vehicle.core.config.HubRole;
+import io.github.xiaowuiot.vehicle.core.video.VideoChannel;
 import io.github.xiaowuiot.vehicle.platform.common.PlatformError;
 import io.github.xiaowuiot.vehicle.platform.sensor.SensorTemplateRepository;
 import jakarta.validation.constraints.Max;
@@ -39,11 +40,16 @@ public class TerminalModelService {
                             @Size(max = 16) String safetyDialect,
                             @Min(0) @Max(64) Integer videoChannels,
                             Long sensorTemplateId,
-                            @Size(max = 255) String remark) {
+                            @Size(max = 255) String remark,
+                            @Size(max = VideoChannel.MAX_COUNT) List<VideoChannel> videoChannelList) {
     }
 
+    /**
+     * @param videoChannels    通道数，0 表示没配
+     * @param videoChannelList 通道列表（只配了数量的老数据按 1~N 给出），没配为空列表
+     */
     public record ModelView(long id, String maker, String model, String protocolVersion, String safetyDialect,
-                            int videoChannels, Long sensorTemplateId, String remark) {
+                            int videoChannels, Long sensorTemplateId, String remark, List<VideoChannel> videoChannelList) {
     }
 
     /** 型号改了传感器模板，需要通知按型号缓存模板的地方。 */
@@ -92,13 +98,16 @@ public class TerminalModelService {
         m.setModel(form.model().trim());
         m.setProtocolVersion(form.protocolVersion());
         m.setSafetyDialect(form.safetyDialect());
-        m.setVideoChannels(form.videoChannels() == null ? 0 : form.videoChannels());
+        TerminalChannels.apply(form.videoChannels(), form.videoChannelList(),
+                n -> m.setVideoChannels(n == null ? 0 : n), m::setVideoChannelList);
         m.setSensorTemplateId(form.sensorTemplateId());
         m.setRemark(form.remark());
     }
 
     private static ModelView view(TerminalModel m) {
+        List<VideoChannel> channels = TerminalChannels.ofModel(m);
         return new ModelView(m.getId(), m.getMaker(), m.getModel(), m.getProtocolVersion(), m.getSafetyDialect(),
-                m.getVideoChannels(), m.getSensorTemplateId(), m.getRemark());
+                channels == null ? 0 : channels.size(), m.getSensorTemplateId(), m.getRemark(),
+                channels == null ? List.of() : channels);
     }
 }

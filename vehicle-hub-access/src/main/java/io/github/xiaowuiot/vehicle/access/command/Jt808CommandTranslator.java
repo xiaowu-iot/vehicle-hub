@@ -29,6 +29,7 @@ import io.github.xiaowuiot.vehicle.core.command.DeviceCommand.CollectRecorder;
 import io.github.xiaowuiot.vehicle.core.command.DeviceCommand.ConfirmAlarm;
 import io.github.xiaowuiot.vehicle.core.command.DeviceCommand.ControlLive;
 import io.github.xiaowuiot.vehicle.core.command.DeviceCommand.ControlPlayback;
+import io.github.xiaowuiot.vehicle.core.command.DeviceCommand.ControlPtz;
 import io.github.xiaowuiot.vehicle.core.command.DeviceCommand.ControlTerminal;
 import io.github.xiaowuiot.vehicle.core.command.DeviceCommand.ControlVehicle;
 import io.github.xiaowuiot.vehicle.core.command.DeviceCommand.DeleteAreas;
@@ -124,6 +125,7 @@ public class Jt808CommandTranslator {
                     p.speed(), time(p.startTime()), time(p.endTime())));
             case ControlPlayback p -> one(Jt1078Bodies.PLAYBACK_CONTROL,
                     new Jt1078Bodies.PlaybackControl(p.channel(), p.command(), p.speed(), time(p.seekTime())));
+            case ControlPtz p -> ptz(p);
             case UploadAttachments u -> one(ActiveSafetyExtension.UPLOAD_COMMAND, new AttachmentBodies.UploadCommand(
                     u.host(), u.tcpPort(), u.udpPort(), AlarmKeys.decode(u.alarmKey()), u.alarmNo()));
             case Raw r -> one(r.messageId(), rawBody(r.body()));
@@ -149,6 +151,55 @@ public class Jt808CommandTranslator {
                     "0x%04X".formatted(id), value.getClass().getSimpleName()));
         }));
         return sorted;
+    }
+
+    // ---------------- 1078 云台 ----------------
+
+    static final int PTZ_ROTATE = 0x9301;
+    static final int PTZ_FOCUS = 0x9302;
+    static final int PTZ_IRIS = 0x9303;
+    static final int PTZ_WIPER = 0x9304;
+    static final int PTZ_INFRARED = 0x9305;
+    static final int PTZ_ZOOM = 0x9306;
+
+    /**
+     * 云台指令的消息体都很短，协议库里没有对应的消息体类，直接组字节：
+     * <ul>
+     *   <li>0x9301：通道号、方向（0 停止 1 上 2 下 3 左 4 右）、速度 0~255</li>
+     *   <li>0x9302 焦距 / 0x9303 光圈 / 0x9306 变倍：通道号、0 调大 1 调小</li>
+     *   <li>0x9304 雨刷 / 0x9305 红外补光：通道号、0 停止 1 启动</li>
+     * </ul>
+     */
+    static List<Jt808Request> ptz(ControlPtz p) {
+        int ch = p.channel();
+        return switch (p.action()) {
+            case STOP -> one(PTZ_ROTATE, bytes(ch, 0, 0));
+            case UP -> one(PTZ_ROTATE, bytes(ch, 1, p.speed()));
+            case DOWN -> one(PTZ_ROTATE, bytes(ch, 2, p.speed()));
+            case LEFT -> one(PTZ_ROTATE, bytes(ch, 3, p.speed()));
+            case RIGHT -> one(PTZ_ROTATE, bytes(ch, 4, p.speed()));
+            case FOCUS_FAR -> one(PTZ_FOCUS, bytes(ch, 0));
+            case FOCUS_NEAR -> one(PTZ_FOCUS, bytes(ch, 1));
+            case IRIS_OPEN -> one(PTZ_IRIS, bytes(ch, 0));
+            case IRIS_CLOSE -> one(PTZ_IRIS, bytes(ch, 1));
+            case WIPER_ON -> one(PTZ_WIPER, bytes(ch, 1));
+            case WIPER_OFF -> one(PTZ_WIPER, bytes(ch, 0));
+            case INFRARED_ON -> one(PTZ_INFRARED, bytes(ch, 1));
+            case INFRARED_OFF -> one(PTZ_INFRARED, bytes(ch, 0));
+            case ZOOM_IN -> one(PTZ_ZOOM, bytes(ch, 0));
+            case ZOOM_OUT -> one(PTZ_ZOOM, bytes(ch, 1));
+        };
+    }
+
+    private static byte[] bytes(int... values) {
+        byte[] out = new byte[values.length];
+        for (int i = 0; i < values.length; i++) {
+            if (values[i] < 0 || values[i] > 255) {
+                throw new IllegalArgumentException(Messages.get("access.command.byteRange", values[i]));
+            }
+            out[i] = (byte) values[i];
+        }
+        return out;
     }
 
     private static Object rawBody(Object body) {

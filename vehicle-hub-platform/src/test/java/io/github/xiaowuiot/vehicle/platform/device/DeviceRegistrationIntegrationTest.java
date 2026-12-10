@@ -189,7 +189,7 @@ class DeviceRegistrationIntegrationTest extends IntegrationTestSupport {
 
         long vehicleId = vehicleService.create(new VehicleService.VehicleForm(plate, 2, null, null, null, 1L, null));
         long terminalPk = terminalService.create(new TerminalService.TerminalForm(tid, null, null, null, null, null, null,
-                null, null, null, null, 1L, null, null));
+                null, null, null, null, 1L, null, null, null));
         DeviceRef created = directory.resolve(tid);
         assertThat(created.registered()).isTrue();
         assertThat(created.vehicleId()).isNull();

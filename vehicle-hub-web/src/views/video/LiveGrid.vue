@@ -11,6 +11,7 @@ import { videoChannelsOf } from '@/composables/useVideoChannels'
 import { gbChannelApi } from '@/api/gb28181'
 import type { Id } from '@/types/common'
 import type { GbChannelView } from '@/types/gb28181'
+import type { VideoChannel } from '@/types/ledger'
 import type { CellSource } from '@/types/video'
 import type { VehicleStatus } from '@/types/monitor'
 import type { OrgNode } from '@/types/system'
@@ -32,7 +33,7 @@ const activeCell = ref(0)
 const keyword = ref('')
 const onlyOnline = ref(true)
 const expanded = ref<Id | null>(null)
-const channels = shallowRef<number[]>([])
+const channels = shallowRef<VideoChannel[]>([])
 /** 展开的车辆绑定的国标通道（和 1078 通道并排显示） */
 const gbChannels = shallowRef<GbChannelView[]>([])
 
@@ -123,8 +124,8 @@ async function toggle(v: VehicleStatus) {
   }
   expanded.value = v.vehicleId
   gbChannels.value = []
-  const [n, gb] = await Promise.all([videoChannelsOf(v.vehicleId), gbChannelsOf(v.vehicleId)])
-  channels.value = Array.from({ length: n }, (_, i) => i + 1)
+  const [list, gb] = await Promise.all([videoChannelsOf(v.vehicleId), gbChannelsOf(v.vehicleId)])
+  channels.value = list
   gbChannels.value = gb
 }
 
@@ -149,15 +150,20 @@ function openGb(v: VehicleStatus, ch: GbChannelView) {
   place(gbSource(v, ch))
 }
 
-/** 放进选中的格子；选中的格子在播就放进第一个空格子 */
-function open(v: VehicleStatus, channel: number) {
-  place({
-    key: `${v.vehicleId}-${channel}`,
-    title: t('video.channelTitle', { plate: v.plateNo, n: channel }),
+function jtSource(v: VehicleStatus, ch: VideoChannel): CellSource {
+  return {
+    key: `${v.vehicleId}-${ch.no}`,
+    title: t('video.channelTitle', { plate: v.plateNo, n: ch.no }),
     vehicleId: v.vehicleId,
-    channel,
+    channel: ch.no,
     mode: 'live',
-  })
+    ptz: ch.ptz,
+  }
+}
+
+/** 放进选中的格子；选中的格子在播就放进第一个空格子 */
+function open(v: VehicleStatus, ch: VideoChannel) {
+  place(jtSource(v, ch))
 }
 
 function place(source: CellSource) {
@@ -182,17 +188,8 @@ function layoutFor(n: number): (typeof LAYOUTS)[number] {
  * 从第一个空格子往后填，已经在播的通道不重复打开，格子不够就放大宫格；16 格也装不下时清空重排。
  */
 async function openAll(v: VehicleStatus) {
-  const [n, gb] = await Promise.all([videoChannelsOf(v.vehicleId), gbChannelsOf(v.vehicleId)])
-  const sources: CellSource[] = [
-    ...Array.from({ length: n }, (_, i) => ({
-      key: `${v.vehicleId}-${i + 1}`,
-      title: t('video.channelTitle', { plate: v.plateNo, n: i + 1 }),
-      vehicleId: v.vehicleId,
-      channel: i + 1,
-      mode: 'live' as const,
-    })),
-    ...gb.map((ch) => gbSource(v, ch)),
-  ]
+  const [list, gb] = await Promise.all([videoChannelsOf(v.vehicleId), gbChannelsOf(v.vehicleId)])
+  const sources: CellSource[] = [...list.map((ch) => jtSource(v, ch)), ...gb.map((ch) => gbSource(v, ch))]
   const fresh = sources.filter((s) => !cells.value.some((c) => c?.key === s.key))
   if (!fresh.length) {
     if (sources.length) ElMessage.info(t('video.live.already'))
@@ -312,13 +309,15 @@ onBeforeUnmount(() => realtime.release())
             <div v-if="expanded === row.vehicle.vehicleId" class="live__channels">
               <button
                 v-for="ch in channels"
-                :key="ch"
+                :key="ch.no"
                 type="button"
                 class="live__channel"
+                :title="ch.ptz ? t('video.live.ptzChannel') : undefined"
                 @click="open(row.vehicle, ch)"
               >
                 <el-icon><VideoCamera /></el-icon>
-                {{ t('video.live.channel', { n: ch }) }}
+                {{ t('video.live.channel', { n: ch.no }) }}
+                <el-icon v-if="ch.ptz" class="live__ptz-mark"><Aim /></el-icon>
               </button>
               <button
                 v-for="gb in gbChannels"
@@ -344,6 +343,16 @@ onBeforeUnmount(() => realtime.release())
         v-if="activeSource?.gb?.ptz"
         :key="activeSource.key"
         :channel-id="activeSource.gb.channelRowId"
+        :title="t('video.ptz.titleOf', { name: activeSource.title })"
+      />
+      <PtzPanel
+        v-else-if="activeSource?.ptz && activeSource.mode === 'live'"
+        :key="activeSource.key"
+        :terminal="{
+          terminalId: activeSource.terminalId,
+          vehicleId: activeSource.vehicleId,
+          channel: activeSource.channel,
+        }"
         :title="t('video.ptz.titleOf', { name: activeSource.title })"
       />
     </aside>
@@ -450,6 +459,7 @@ onBeforeUnmount(() => realtime.release())
     align-items: center;
     padding: 4px 6px;
     font-size: 12px;
+    white-space: nowrap;
     color: var(--el-text-color-regular);
     cursor: pointer;
     background: var(--el-fill-color-light);
@@ -465,6 +475,12 @@ onBeforeUnmount(() => realtime.release())
       min-width: 0;
       border-style: dashed;
     }
+  }
+
+  &__ptz-mark {
+    flex-shrink: 0;
+    margin-left: auto;
+    color: var(--el-color-primary);
 
     &.offline {
       color: var(--el-text-color-placeholder);

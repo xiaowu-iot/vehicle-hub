@@ -3,6 +3,7 @@ import type {
   PlaybackControlRequest,
   PlaybackRequest,
   PlayView,
+  PtzRequest,
   Recording,
   RecordingQuery,
   StreamStatus,
@@ -26,4 +27,6 @@ export const videoApi = {
   control: (streamId: string, req: PlaybackControlRequest) =>
     http.post(`/video/playback/${encodeURIComponent(streamId)}/control`, req),
   streams: () => http.get<StreamStatus[]>('/video/streams'),
+  /** 1078 云台（0x9301~0x9306），按住时连续发，失败由面板自己提示 */
+  ptz: (req: PtzRequest) => http.post('/video/ptz', req, { silent: true, timeout: 20_000 }),
 }

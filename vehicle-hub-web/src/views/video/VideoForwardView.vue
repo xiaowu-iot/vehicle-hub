@@ -6,10 +6,11 @@ import { videoForwardApi } from '@/api/videoForward'
 import { usePermission } from '@/composables/usePermission'
 import { useInterval } from '@/composables/useInterval'
 import { useFlvPlayer } from '@/composables/useFlvPlayer'
-import { videoChannelsOf } from '@/composables/useVideoChannels'
+import { channelRange, videoChannelsOf } from '@/composables/useVideoChannels'
 import VehicleSelect from '@/components/common/VehicleSelect.vue'
 import VideoForwardSettings from '@/components/video/VideoForwardSettings.vue'
 import type { Id } from '@/types/common'
+import type { VideoChannel } from '@/types/ledger'
 import type { ForwardPlay, ForwardSession } from '@/types/videoForward'
 import { formatBytes, formatTime } from '@/utils/format'
 
@@ -26,7 +27,8 @@ const tab = ref(canView ? 'urls' : 'settings')
 
 const vehicleId = ref<Id>()
 const channel = ref(1)
-const channelCount = ref(4)
+/** 车辆的视频通道（可能跳号，如 1、2、3、5） */
+const channels = shallowRef<VideoChannel[]>(channelRange(4))
 const issuing = ref(false)
 const play = shallowRef<ForwardPlay>()
 const video = ref<HTMLVideoElement>()
@@ -37,8 +39,8 @@ const hlsError = ref('')
 watch(vehicleId, async (id) => {
   play.value = undefined
   stopPreview()
-  channelCount.value = id ? await videoChannelsOf(id) : 4
-  if (channel.value > channelCount.value) channel.value = 1
+  channels.value = id ? await videoChannelsOf(id) : channelRange(4)
+  if (!channels.value.some((c) => c.no === channel.value)) channel.value = channels.value[0]?.no ?? 1
 })
 
 async function issue() {
@@ -120,7 +122,14 @@ watch(tab, () => void loadSessions())
               <VehicleSelect v-model="vehicleId" style="width: 220px" />
             </el-form-item>
             <el-form-item :label="t('videoForward.urls.channel')">
-              <el-input-number v-model="channel" :min="1" :max="Math.max(channelCount, 1)" />
+              <el-select v-model="channel" style="width: 140px">
+                <el-option
+                  v-for="c in channels"
+                  :key="c.no"
+                  :value="c.no"
+                  :label="t('video.live.channel', { n: c.no })"
+                />
+              </el-select>
             </el-form-item>
             <el-form-item>
               <el-button type="primary" :loading="issuing" :disabled="!vehicleId" @click="issue">

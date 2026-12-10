@@ -123,6 +123,7 @@ declare module 'vue' {
     VehicleStatusTag: typeof import('./components/common/VehicleStatusTag.vue')['default']
     VehicleTree: typeof import('./components/monitor/VehicleTree.vue')['default']
     VideoCell: typeof import('./components/video/VideoCell.vue')['default']
+    VideoChannelEditor: typeof import('./components/ledger/VideoChannelEditor.vue')['default']
     VideoForwardSettings: typeof import('./components/video/VideoForwardSettings.vue')['default']
     VideoPanel: typeof import('./components/terminal-ops/VideoPanel.vue')['default']
   }

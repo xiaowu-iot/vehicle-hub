@@ -91,6 +91,15 @@ public class VideoController {
         return ApiResponse.ok();
     }
 
+    @Operation(summary = "云台控制", description = "JT/T 1078 0x9301~0x9306：方向、聚焦、光圈、变倍、雨刷、红外补光。"
+            + "按住方向 / 镜头按钮时发动作，松开时发 STOP（0x9301 方向 0）。速度 0~255，默认 128")
+    @PreAuthorize("hasAuthority('video:live')")
+    @PostMapping("/ptz")
+    public ApiResponse<Void> ptz(@Valid @RequestBody VideoDtos.PtzRequest request) {
+        video.ptz(request);
+        return ApiResponse.ok();
+    }
+
     @Operation(summary = "当前所有流", description = "观看人数、码率、帧率、开始时间、转推状态")
     @PreAuthorize("hasAuthority('video:live') or hasAuthority('video:playback')")
     @GetMapping("/streams")
