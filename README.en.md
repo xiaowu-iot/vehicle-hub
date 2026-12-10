@@ -167,6 +167,22 @@ docs/                      Architecture and development docs
 
 Stack: JDK 21 (virtual threads, records, sealed types + pattern matching), Spring Boot 4.2, Netty, H2 / MySQL 8 + Flyway, Vue 3. Protocol codecs live in [iot-protocols](https://github.com/xiaowu-iot/iot-protocols).
 
+## Support
+
+If vehicle-hub helps you, please give it a ⭐ Star or share it with others working on vehicle platforms. That means a lot.
+
+Questions and ideas are always welcome in Issues.
+
+If you'd like to, you can also buy the author a coffee. Every bit goes into keeping the project maintained. Thank you!
+
+<p>
+  <img src="docs/images/sponsor-wechat.png" alt="WeChat Pay" width="180">
+  &nbsp;&nbsp;
+  <img src="docs/images/sponsor-alipay.png" alt="Alipay" width="180">
+</p>
+
+Please make sure the payee shows as "小物学长". Only the QR codes in this official repository are valid.
+
 ## License
 
 [Apache-2.0](LICENSE), see [NOTICE](NOTICE).
