@@ -54,6 +54,11 @@ export default {
     advice: 'AI advice for {plate}: {summary}',
   },
   toast: { title: 'New alarm', locate: 'Locate', handle: 'AI handling' },
+  search: {
+    placeholder: 'Search plate or terminal ID',
+    empty: 'No matching vehicles',
+    noLocation: 'No location',
+  },
   vehicle: {
     speed: 'Speed',
     org: 'Organization',

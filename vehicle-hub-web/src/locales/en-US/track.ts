@@ -2,6 +2,8 @@
 export default {
   title: 'Track playback',
   pickVehicle: 'Select a vehicle',
+  vehicleTip: 'Click the vehicle for video, talk and commands',
+  toMonitor: 'Live monitor',
   noTrack: 'No track in this period',
   truncated: 'Too many points; only the first part was returned. Narrow the time range',
   stopTip: 'Stop {duration}',

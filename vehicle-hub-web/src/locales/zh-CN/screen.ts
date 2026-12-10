@@ -53,6 +53,7 @@ export default {
     advice: 'AI 建议，{plate}：{summary}',
   },
   toast: { title: '新报警', locate: '定位', handle: 'AI 处置' },
+  search: { placeholder: '搜索车牌或终端号', empty: '没有匹配的车辆', noLocation: '暂无位置' },
   vehicle: {
     speed: '速度',
     org: '所属组织',

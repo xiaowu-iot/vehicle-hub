@@ -293,6 +293,56 @@ function closeSelected() {
   layer.setSelected(null)
 }
 
+// ======================= 搜索车辆 =======================
+
+const SEARCH_LIMIT = 8
+const search = ref('')
+const searchOpen = ref(false)
+const searchActive = ref(0)
+
+/** 按车牌或终端号模糊匹配实时车辆，最多列 8 辆 */
+const searchResults = computed<VehicleStatus[]>(() => {
+  void realtime.version
+  const q = search.value.trim().toUpperCase()
+  if (!q) return []
+  const out: VehicleStatus[] = []
+  for (const v of realtime.vehicles.values()) {
+    if (v.plateNo.toUpperCase().includes(q) || (v.terminalId ?? '').includes(q)) {
+      out.push(v)
+      if (out.length >= SEARCH_LIMIT) break
+    }
+  }
+  return out
+})
+
+watch(search, () => {
+  searchActive.value = 0
+  searchOpen.value = true
+})
+
+function moveSearch(step: number) {
+  const n = searchResults.value.length
+  if (n) searchActive.value = (searchActive.value + step + n) % n
+}
+
+/** 选中搜索结果：飞到车的位置并打开车辆卡片（没有位置的车只打开卡片） */
+function pickSearch(v?: VehicleStatus) {
+  const target = v ?? searchResults.value[searchActive.value]
+  if (!target) return
+  searchOpen.value = false
+  if (ctx && target.lng != null && target.lat != null) {
+    ctx.map.flyTo(ctx.toLatLng({ lng: target.lng, lat: target.lat }), Math.max(ctx.map.getZoom(), 15), {
+      duration: 1.2,
+    })
+  }
+  select(target.vehicleId)
+}
+
+function clearSearch() {
+  search.value = ''
+  searchOpen.value = false
+}
+
 // ======================= 车辆：轨迹、视频、对讲、AI 指令 =======================
 
 /** 轨迹时段：最近 1 小时、4 小时、今天 */
@@ -981,6 +1031,41 @@ onBeforeUnmount(() => {
               </span>
             </div>
 
+            <div class="vsearch">
+              <div class="vsearch__box">
+                <el-icon><Search /></el-icon>
+                <input
+                  v-model="search"
+                  type="text"
+                  :placeholder="t('screen.search.placeholder')"
+                  @focus="searchOpen = true"
+                  @blur="searchOpen = false"
+                  @keydown.down.prevent="moveSearch(1)"
+                  @keydown.up.prevent="moveSearch(-1)"
+                  @keydown.enter.prevent="pickSearch()"
+                  @keydown.esc="clearSearch"
+                />
+                <button v-if="search" type="button" @mousedown.prevent="clearSearch">
+                  <el-icon><Close /></el-icon>
+                </button>
+              </div>
+              <ul v-if="searchOpen && search.trim()" class="vsearch__list">
+                <li
+                  v-for="(v, i) in searchResults"
+                  :key="v.vehicleId"
+                  :class="{ active: i === searchActive }"
+                  @mousedown.prevent="pickSearch(v)"
+                  @mouseenter="searchActive = i"
+                >
+                  <i :style="{ background: STATUS_COLORS[statusKey(v)] }" />
+                  <b>{{ v.plateNo }}</b>
+                  <span>{{ org.nameOf(v.orgId) }}</span>
+                  <em v-if="v.lng == null || v.lat == null">{{ t('screen.search.noLocation') }}</em>
+                </li>
+                <li v-if="!searchResults.length" class="empty">{{ t('screen.search.empty') }}</li>
+              </ul>
+            </div>
+
             <transition name="fade">
               <div v-if="selected" class="vcard">
                 <header>
@@ -1413,6 +1498,7 @@ $muted: #7f9fc4;
       font-weight: 700;
       letter-spacing: 4px;
       color: #f2f8ff;
+      white-space: nowrap;
       text-shadow: 0 0 18px rgba(79, 179, 255, 0.55);
     }
 
@@ -1421,6 +1507,19 @@ $muted: #7f9fc4;
       font-size: 12px;
       color: #6f93bb;
       letter-spacing: 4px;
+      white-space: nowrap;
+    }
+  }
+
+  // 英文标题比中文长得多，收紧字号和字距，保证一行放得下
+  :global(html[lang='en-US']) &__title {
+    h1 {
+      font-size: 27px;
+      letter-spacing: 1px;
+    }
+
+    p {
+      letter-spacing: 1px;
     }
   }
 
@@ -2073,9 +2172,105 @@ $muted: #7f9fc4;
   }
 }
 
-.vcard {
+.vsearch {
   position: absolute;
   top: 16px;
+  left: 16px;
+  z-index: 640;
+  width: 280px;
+
+  &__box {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    height: 38px;
+    padding: 0 10px;
+    color: $muted;
+    background: rgba(6, 20, 42, 0.92);
+    border: 1px solid rgba(64, 140, 230, 0.45);
+
+    &:focus-within {
+      border-color: rgba(90, 170, 255, 0.85);
+      box-shadow: 0 0 10px rgba(47, 134, 246, 0.35);
+    }
+
+    input {
+      flex: 1;
+      min-width: 0;
+      font-size: 14px;
+      color: #eaf4ff;
+      background: none;
+      border: 0;
+      outline: none;
+
+      &::placeholder {
+        color: $muted;
+      }
+    }
+
+    button {
+      color: $muted;
+      cursor: pointer;
+      background: none;
+      border: 0;
+    }
+  }
+
+  &__list {
+    max-height: 320px;
+    padding: 4px 0;
+    margin: 2px 0 0;
+    overflow-y: auto;
+    list-style: none;
+    background: rgba(6, 20, 42, 0.96);
+    border: 1px solid rgba(64, 140, 230, 0.45);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+
+    li {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 7px 12px;
+      font-size: 13px;
+      color: #eaf4ff;
+      cursor: pointer;
+
+      &.active {
+        background: rgba(47, 134, 246, 0.28);
+      }
+
+      &.empty {
+        color: $muted;
+        cursor: default;
+      }
+
+      i {
+        flex: none;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+      }
+
+      span {
+        overflow: hidden;
+        color: $muted;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      em {
+        margin-left: auto;
+        font-size: 12px;
+        font-style: normal;
+        color: $muted;
+      }
+    }
+  }
+}
+
+.vcard {
+  position: absolute;
+  top: 64px;
   left: 16px;
   z-index: 600;
   width: 280px;

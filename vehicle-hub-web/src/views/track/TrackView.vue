@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onActivated, ref, shallowRef, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onActivated, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import L from 'leaflet'
 import dayjs from 'dayjs'
@@ -15,7 +15,14 @@ import EChart from '@/components/chart/EChart.vue'
 import type { ChartOption } from '@/components/chart/echarts'
 import VehicleSelect from '@/components/common/VehicleSelect.vue'
 import { useTrackPlayer } from '@/composables/useTrackPlayer'
-import { STATUS_COLORS } from '@/composables/useVehicleColors'
+import { STATUS_COLORS, statusKey } from '@/composables/useVehicleColors'
+import { usePermission } from '@/composables/usePermission'
+import { useRealtimeStore } from '@/stores/realtime'
+import { useOrgStore } from '@/stores/org'
+import { useAppStore } from '@/stores/app'
+import type { VideoMode } from '@/types/screen'
+import ScreenVideoWindow from '@/components/screen/ScreenVideoWindow.vue'
+import ScreenCommandPanel from '@/components/screen/ScreenCommandPanel.vue'
 import { vehicleSvg } from '@/components/map/vehicleIcons'
 import { formatDuration, formatNumber, formatTime } from '@/utils/format'
 import { alarmBitNames } from '@/utils/jt808'
@@ -47,10 +54,60 @@ const moverIcon = (deg: number) =>
     iconAnchor: [16, 16],
   })
 const mover = L.marker([0, 0], { icon: moverIcon(0), zIndexOffset: 1000 })
+const plateNo = ref('')
 watch(vehicleId, async (id) => {
   vehicleIcon.value = null
-  if (id) vehicleIcon.value = (await vehicleApi.get(id).catch(() => undefined))?.icon ?? null
+  plateNo.value = ''
+  closeVehicleCard()
+  if (!id) return
+  const v = await vehicleApi.get(id).catch(() => undefined)
+  vehicleIcon.value = v?.icon ?? null
+  plateNo.value = v?.plateNo ?? ''
 })
+
+// ---------------- 点回放中的车：和大屏一样看视频、对讲、下发指令 ----------------
+
+const router = useRouter()
+const realtime = useRealtimeStore()
+const org = useOrgStore()
+const app = useAppStore()
+const { can } = usePermission()
+const cardOpen = ref(false)
+const video = reactive({ visible: false, mode: 'live' as VideoMode, talk: false })
+const commandVisible = ref(false)
+
+/** 车辆当前的实时状态（不在线或还没有位置时为空）；实时数据原地更新，按版本号拷贝一份 */
+const live = computed(() => {
+  void realtime.version
+  const v = vehicleId.value ? realtime.vehicles.get(vehicleId.value) : undefined
+  return v ? { ...v } : undefined
+})
+
+mover.on('click', () => (cardOpen.value = true))
+mover.bindTooltip(() => t('track.vehicleTip'), { direction: 'top', offset: [0, -14] })
+
+function openVideo(mode: VideoMode, talk = false) {
+  Object.assign(video, { visible: true, mode, talk })
+}
+
+function closeVehicleCard() {
+  cardOpen.value = false
+  video.visible = false
+  commandVisible.value = false
+}
+
+/** 交给 AI 助手：预填「给 XX 下发指令：」，用户补一句话即可 */
+function askAi() {
+  app.aiDraft = t('screen.vehicle.aiDraft', { plate: plateNo.value })
+  app.aiDrawerOpen = true
+}
+
+function toMonitor() {
+  if (vehicleId.value) void router.push({ name: 'monitor', query: { vehicleId: vehicleId.value } })
+}
+
+onMounted(() => void realtime.acquire())
+onBeforeUnmount(() => realtime.release())
 
 function onMapReady(c: MapContext) {
   ctx = c
@@ -329,6 +386,77 @@ onActivated(applyQuery)
             {{ alarmBitNames(current.alarmFlags).join(t('track.sepDot')) }}
           </div>
         </div>
+
+        <transition name="el-fade-in">
+          <div v-if="cardOpen && vehicleId" class="track__card">
+            <div class="track__card-head">
+              <b>{{ plateNo || '—' }}</b>
+              <span v-if="live" :style="{ color: STATUS_COLORS[statusKey(live)] }">
+                {{ t(`screen.status.${statusKey(live)}`) }}
+              </span>
+              <span class="flex-1" />
+              <el-button text size="small" @click="closeVehicleCard">
+                <el-icon><Close /></el-icon>
+              </el-button>
+            </div>
+            <dl>
+              <dt>{{ t('screen.vehicle.speed') }}</dt>
+              <dd>{{ live ? `${formatNumber(live.speed ?? 0, 0)} km/h` : '—' }}</dd>
+              <dt>{{ t('screen.vehicle.org') }}</dt>
+              <dd>{{ live ? org.nameOf(live.orgId) : '—' }}</dd>
+              <dt>{{ t('screen.vehicle.driver') }}</dt>
+              <dd>{{ live?.driverName || '—' }}</dd>
+              <dt>{{ t('screen.vehicle.located') }}</dt>
+              <dd>{{ live?.locatedAt ? formatTime(live.locatedAt, 'MM-DD HH:mm:ss') : '—' }}</dd>
+            </dl>
+            <div class="track__card-actions">
+              <el-button v-if="can('video:live')" size="small" @click="openVideo('live')">
+                <el-icon><VideoCamera /></el-icon>
+                {{ t('screen.vehicle.live') }}
+              </el-button>
+              <el-button v-if="can('video:playback')" size="small" @click="openVideo('playback')">
+                <el-icon><VideoPlay /></el-icon>
+                {{ t('screen.vehicle.playback') }}
+              </el-button>
+              <el-button v-if="can('video:talk')" size="small" @click="openVideo('live', true)">
+                <el-icon><Microphone /></el-icon>
+                {{ t('screen.vehicle.talk') }}
+              </el-button>
+              <el-button
+                v-if="can('command:send')"
+                size="small"
+                type="primary"
+                plain
+                @click="commandVisible = true"
+              >
+                <el-icon><Promotion /></el-icon>
+                {{ t('screen.vehicle.command') }}
+              </el-button>
+              <el-button v-if="can('monitor:view')" size="small" @click="toMonitor">
+                <el-icon><Location /></el-icon>
+                {{ t('track.toMonitor') }}
+              </el-button>
+            </div>
+          </div>
+        </transition>
+
+        <ScreenVideoWindow
+          v-if="video.visible && vehicleId"
+          v-model:mode="video.mode"
+          class="track__video"
+          :vehicle-id="vehicleId"
+          :plate-no="plateNo"
+          :auto-talk="video.talk"
+          @close="video.visible = false"
+        />
+        <ScreenCommandPanel
+          v-if="commandVisible && vehicleId"
+          class="track__command"
+          :vehicle-id="vehicleId"
+          :plate-no="plateNo"
+          @close="commandVisible = false"
+          @ask-ai="askAi"
+        />
       </section>
       <aside class="track__side">
         <el-descriptions :column="2" size="small" border :title="t('track.stats')">
@@ -457,6 +585,80 @@ onActivated(applyQuery)
 
   &__alarm {
     color: var(--el-color-danger);
+  }
+
+  &__card {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 600;
+    width: 280px;
+    font-size: 13px;
+    background: var(--el-bg-color-overlay);
+    border: 1px solid var(--vh-border);
+    border-radius: 6px;
+    box-shadow: var(--el-box-shadow-light);
+
+    dl {
+      display: grid;
+      grid-template-columns: 72px 1fr;
+      gap: 6px;
+      padding: 10px 12px;
+      margin: 0;
+    }
+
+    dt {
+      color: var(--el-text-color-secondary);
+    }
+
+    dd {
+      margin: 0;
+    }
+  }
+
+  &__card-head {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 8px 8px 8px 12px;
+    border-bottom: 1px solid var(--vh-border);
+
+    b {
+      font-size: 15px;
+    }
+  }
+
+  &__card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 12px 12px;
+
+    .el-button + .el-button {
+      margin-left: 0;
+    }
+  }
+
+  &__video {
+    position: absolute;
+    top: 10px;
+    left: 54px;
+    z-index: 620;
+    width: 620px;
+    max-width: calc(100% - 360px);
+    height: 450px;
+    max-height: calc(100% - 20px);
+  }
+
+  &__command {
+    position: absolute;
+    top: 10px;
+    right: 300px;
+    z-index: 630;
+    width: 560px;
+    max-width: calc(100% - 320px);
+    height: 420px;
+    max-height: calc(100% - 20px);
   }
 
   &__legend {

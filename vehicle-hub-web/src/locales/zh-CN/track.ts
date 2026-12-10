@@ -2,6 +2,8 @@
 export default {
   title: '轨迹回放',
   pickVehicle: '请选择车辆',
+  vehicleTip: '点击车辆：看视频、对讲、下发指令',
+  toMonitor: '实时监控',
   noTrack: '这段时间没有轨迹',
   truncated: '轨迹点太多，只返回了前一部分，请缩小时间范围',
   stopTip: '停留 {duration}',
