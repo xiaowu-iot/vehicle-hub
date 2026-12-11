@@ -12,6 +12,7 @@ Device access → live monitoring → alarm handling → video → data push →
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![JDK](https://img.shields.io/badge/JDK-21-orange)](#development)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2-6db33f)](#development)
+[![QQ](https://img.shields.io/badge/QQ-177183719-12B7F5?logo=tencentqq&logoColor=white)](#contact)
 
 </div>
 
@@ -183,7 +184,7 @@ If you'd like to, you can also buy the author a coffee. Every bit goes into keep
 
 Please make sure the payee shows as "小物学长". Only the QR codes in this official repository are valid.
 
-Names are shown as they appear in the payment record (masked). If you'd like a different name or a link to your GitHub profile, open an issue.
+Names are shown as they appear in the payment record (masked). If you'd like a different name or a link to your GitHub profile, open an issue or message me on QQ (177183719).
 
 ### Thanks
 
@@ -197,4 +198,10 @@ Names are shown as they appear in the payment record (masked). If you'd like a d
 
 [Apache-2.0](LICENSE), see [NOTICE](NOTICE).
 
-Author: 小物学长 (177183719@qq.com). Questions and feature requests are welcome as [issues](https://github.com/xiaowu-iot/vehicle-hub/issues).
+## Contact
+
+Author: 小物学长
+
+- **QQ**: 177183719
+- **Email**: 177183719@qq.com
+- Questions and feature requests are welcome as [issues](https://github.com/xiaowu-iot/vehicle-hub/issues)

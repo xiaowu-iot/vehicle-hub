@@ -12,6 +12,7 @@
 [![许可证](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-Apache--2.0-blue)](LICENSE)
 [![JDK](https://img.shields.io/badge/JDK-21-orange)](#开发)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2-6db33f)](#开发)
+[![QQ](https://img.shields.io/badge/QQ-177183719-12B7F5?logo=tencentqq&logoColor=white)](#联系作者)
 
 </div>
 
@@ -183,7 +184,7 @@ docs/                      架构与开发文档
 
 付款时请核对收款方为「小物学长」，收款码以本仓库（GitHub xiaowu-iot/vehicle-hub、Gitee 官方仓库）为准，其他地方的复制品与本项目无关。
 
-名单按付款记录显示的昵称列出（已打码）；想换成别的昵称或附上 GitHub 主页，可以提个 Issue 或在公众号私信告诉我。
+名单按付款记录显示的昵称列出（已打码）；想换成别的昵称或附上 GitHub 主页，可以提个 Issue、加 QQ 177183719，或在公众号私信告诉我。
 
 ### 致谢
 
@@ -197,4 +198,10 @@ docs/                      架构与开发文档
 
 [Apache-2.0](LICENSE)，见 [NOTICE](NOTICE)。
 
-作者：小物学长，邮箱 177183719@qq.com。使用问题、功能建议欢迎提 [Issue](https://github.com/xiaowu-iot/vehicle-hub/issues)；平台开发的系统讲解见[配套教程](https://learn.xiaowuiot.com)。
+## 联系作者
+
+作者：小物学长
+
+- **QQ**：177183719
+- **邮箱**：177183719@qq.com
+- 使用问题、功能建议欢迎提 [Issue](https://github.com/xiaowu-iot/vehicle-hub/issues)；平台开发的系统讲解见[配套教程](https://learn.xiaowuiot.com)
