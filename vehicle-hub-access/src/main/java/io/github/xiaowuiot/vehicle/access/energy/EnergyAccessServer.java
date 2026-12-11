@@ -10,9 +10,9 @@ import lombok.extern.slf4j.Slf4j;
 import java.time.Clock;
 
 /**
- * GB/T 32960 / HJ 1239 接入服务：协议库的 {@link Gb32960Server}（切包、BCC 校验、登入建会话、应答），
+ * GB/T 32960 / HJ 1239 / HJ 1322 接入服务：协议库的 {@link Gb32960Server}（切包、BCC 校验、登入建会话、应答），
  * 加上本模块的 {@link EnergyFrameTap}（原始报文、计数、没登入的车辆建会话）和 {@link EnergyUplinkHandler}（事件）。
- * 两个标准各起一个实例、各占一个端口。
+ * 每个标准各起一个实例、各占一个端口。
  * <pre>
  * 切包 → 帧编码 → [帧旁路] → 协议库 Handler → EnergyUplinkHandler
  * </pre>
@@ -44,7 +44,7 @@ public class EnergyAccessServer extends ManagedServer {
                 .connectionLimits(config.getMaxConnections(), config.getMaxConnectionsPerIp())
                 // 所有接入服务共用一个会话管理器，停服时协议库只关本协议的连接
                 .sessions(sessions)
-                // 这两个标准没有鉴权，按 VIN 对应车辆档案；不在档案里的也接进来，由平台决定怎么展示
+                // 这几个标准没有鉴权，按 VIN（HJ 1322 是 MEIN）对应车辆档案；不在档案里的也接进来，由平台决定怎么展示
                 .loginFilter((vin, frame) -> true)
                 // 没登入就发数据的车辆由帧旁路建会话，协议库不拒绝
                 .requireLogin(false)

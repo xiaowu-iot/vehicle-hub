@@ -47,6 +47,7 @@ const PROTOCOL_NAMES: Record<Protocol, [string, TagType]> = {
   JT809: ['JT/T 809', 'primary'],
   GB32960: ['GB/T 32960', 'success'],
   HJ1239: ['HJ 1239', 'success'],
+  HJ1322: ['HJ 1322', 'success'],
   GB28181: ['GB/T 28181', 'warning'],
 }
 
@@ -59,16 +60,17 @@ export const protocols = {
 }
 
 /** 终端接入用的协议。JT/T 1078 走在 808 连接上（视频），JT/T 809 是平台之间的协议，都不是终端的接入协议 */
-export const ACCESS_PROTOCOLS: Protocol[] = ['JT808', 'GB32960', 'HJ1239']
+export const ACCESS_PROTOCOLS: Protocol[] = ['JT808', 'GB32960', 'HJ1239', 'HJ1322']
 
 /** 808 协议版本（新的在前） */
 export const PROTOCOL_VERSIONS = ['2019', '2013', '2011']
 
-/** 各接入协议可选的版本：808 有三个年份版本；32960、HJ 1239 目前各一版，留着可以手填新版本 */
+/** 各接入协议可选的版本：808 有三个年份版本；32960、HJ 1239、HJ 1322 目前各一版，留着可以手填新版本 */
 export const VERSIONS_BY_PROTOCOL: Partial<Record<Protocol, string[]>> = {
   JT808: PROTOCOL_VERSIONS,
   GB32960: ['2016'],
   HJ1239: ['2021'],
+  HJ1322: ['2023'],
 }
 
 const SAFETY_DIALECT_CODES = ['SU', 'GD', 'ZHE', 'CHUAN', 'JI', 'SHAAN', 'XIANG', 'HEI', 'HU', 'JING']

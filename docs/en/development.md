@@ -22,7 +22,7 @@ java -jar vehicle-hub-server/target/vehicle-hub.jar
 | Module | Package | Contents | Depends on |
 |---|---|---|---|
 | `vehicle-hub-core` | `core` | Event model, event bus, inter-module interfaces (SPI), geo calculation, file storage | — |
-| `vehicle-hub-access` | `access` | 808 / active safety attachment / 19056 / 32960 / HJ 1239 access, GB/T 28181 signaling, sessions, command gateway | core, protocol libraries |
+| `vehicle-hub-access` | `access` | 808 / active safety attachment / 19056 / 32960 / HJ 1239 / HJ 1322 access, GB/T 28181 signaling, sessions, command gateway | core, protocol libraries |
 | `vehicle-hub-media` | `media` | 1078 stream ingest, HTTP-FLV, playback, intercom, RTMP relay | core, protocol-jt1078 |
 | `vehicle-hub-platform` | `platform` | Authentication and permissions, asset registry, monitoring, tracks, alarm rules, geofences, commands, reports, settings, open API | core |
 | `vehicle-hub-integration` | `integration` | Data push, 808 forwarding, 809 | core, protocol-jt808 / jt809 |
@@ -106,7 +106,7 @@ The platform's initialization script writes all of these permissions into the pe
 ## 7. Configuration
 
 - Each module has one `@ConfigurationProperties` class with the prefix `vh.<module>`. **Defaults are defined in the class**; `application.yml` only needs entries that override a default.
-- Default ports: Web 8086, 808 7808, active safety attachments 7809, 1078 ingest 7810, 809 slave link 7812, 809 superior role listener 7813, 32960 7814, HJ 1239 7815, GB/T 28181 SIP 5060.
+- Default ports: Web 8086, 808 7808, active safety attachments 7809, 1078 ingest 7810, 809 slave link 7812, 809 superior role listener 7813, 32960 7814, HJ 1239 7815, HJ 1322 7816, GB/T 28181 SIP 5060.
 - Optional features (MQTT, Kafka, AI) are off by default and do not affect startup when unconfigured.
 
 ## 8. Testing

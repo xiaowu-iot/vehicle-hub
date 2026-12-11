@@ -75,7 +75,24 @@ export const SAFETY_CATEGORIES: Record<string, string> = lazyRecord(() =>
   Object.fromEntries(['ADAS', 'DSM', 'TPMS', 'BSD'].map((k) => [k, t(`dict.safetyCategory.${k}`)])),
 )
 
-/** 32960 / HJ 1239 命令单元 */
+/** GB/T 32960 命令单元 */
 export const ENERGY_COMMANDS: Record<number, string> = lazyRecord(() =>
   Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i + 1, t(`dict.energyCommand.${i + 1}`)])),
 )
+
+/** HJ 1239 命令单元（0x05 终端校时、0x06 拆除报警） */
+export const HJ1239_COMMANDS: Record<number, string> = lazyRecord(() =>
+  Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i + 1, t(`dict.hj1239Command.${i + 1}`)])),
+)
+
+/** HJ 1322 命令单元（0x05 拆除报警、0x06 终端校时，和 HJ 1239 相反） */
+export const HJ1322_COMMANDS: Record<number, string> = lazyRecord(() =>
+  Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i + 1, t(`dict.hj1322Command.${i + 1}`)])),
+)
+
+/** 按协议取命令单元名称，没有的显示十六进制 */
+export function energyCommandName(protocol: string | null | undefined, command: number): string {
+  const names =
+    protocol === 'HJ1322' ? HJ1322_COMMANDS : protocol === 'HJ1239' ? HJ1239_COMMANDS : ENERGY_COMMANDS
+  return names[command] ?? `0x${command.toString(16)}`
+}

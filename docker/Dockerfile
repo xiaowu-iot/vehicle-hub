@@ -26,7 +26,7 @@ RUN mkdir -p /app/data /app/config /app/logs && chown -R vh:vh /app
 USER vh
 
 # Web / 808 / 主动安全附件 / 1078 / 809 从链路 / 809 上级 / 32960 / HJ 1239
-EXPOSE 8086 7808 7809 7810 7812 7813 7814 7815
+EXPOSE 8086 7808 7809 7810 7812 7813 7814 7815 7816
 VOLUME ["/app/data", "/app/logs"]
 
 ENV JAVA_OPTS="-XX:MaxRAMPercentage=75 -XX:+UseZGC -XX:+ZGenerational"

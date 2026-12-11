@@ -27,11 +27,11 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
 /**
- * 32960 / HJ 1239 上行 → 总线事件：登入、登出 → {@link EnergyReported}，实时 / 补发数据 → {@link EnergyReported}
- * （带有效定位时再发 {@link LocationReported}）。
+ * 32960 / HJ 1239 / HJ 1322 上行 → 总线事件：登入、登出 → {@link EnergyReported}，实时 / 补发数据 → {@link EnergyReported}
+ * （带有效定位时再发 {@link LocationReported}），HJ 1239 / HJ 1322 的拆除报警、激活信息 → {@link EnergyReported}。
  * <p>
  * 应答由协议库的 {@code Gb32960Server} 在返回的 future 成功后统一发：登入、登出、心跳回成功，校时带平台北京时间，
- * 登出应答之后注销会话；实时、补发标准里不要求应答。这里只做内存转换和 {@link EventBus#publish}，不阻塞，立即返回成功。
+ * 登出应答之后注销会话；实时、补发标准里不要求应答；HJ 1239 / HJ 1322 只回校时。这里只做内存转换和 {@link EventBus#publish}，不阻塞，立即返回成功。
  * 解析出错（厂家字段不规范）把原因和原始数据交出去，照常应答：重传同样的数据也解析不了。
  * <p>
  * 在 IO 线程里调用，无状态，所有连接共用一个实例。
@@ -62,8 +62,8 @@ public class EnergyUplinkHandler implements Gb32960Listener {
             return DONE;
         }
         announce(session);
-        if (!frame.isRequest()) {
-            // 车辆对平台下行命令的应答，目前平台不主动下发，忽略
+        if (dialect.hasResponseFlag() && !frame.isRequest()) {
+            // 车辆对平台下行命令的应答，目前平台不主动下发，忽略（HJ 1239 / HJ 1322 的帧头没有应答标志，不走这里）
             return DONE;
         }
         Instant now = clock.instant();
@@ -84,8 +84,7 @@ public class EnergyUplinkHandler implements Gb32960Listener {
                     // 只需要应答，协议库处理
                 }
                 case REALTIME, REISSUE -> onRealtime(device, frame, now);
-                case OTHER -> log.debug("{} {} 未处理的命令 0x{}", dialect.serverName(), frame.vin,
-                        Integer.toHexString(frame.command));
+                case OTHER -> onOther(device, frame, now);
             }
         } catch (RuntimeException e) {
             FAILURE_LOG.warn("数据解析失败", session + " " + frame, e);
@@ -101,6 +100,16 @@ public class EnergyUplinkHandler implements Gb32960Listener {
             session.setAttribute(ANNOUNCED, Boolean.TRUE);
             sessionEvents.online(session);
         }
+    }
+
+    private void onOther(DeviceRef device, GbFrame frame, Instant now) {
+        EnergyDialect.Other other = frame.encryption == GbFrame.PLAIN ? dialect.decodeOther(frame.command, frame.data) : null;
+        if (other == null) {
+            log.debug("{} {} 未处理的命令 0x{}", dialect.serverName(), frame.vin, Integer.toHexString(frame.command));
+            return;
+        }
+        Instant collectedAt = other.collectedAt() == null ? null : other.collectedAt().atZone(zone).toInstant();
+        publish(device, frame, other.data(), collectedAt, now);
     }
 
     private void onRealtime(DeviceRef device, GbFrame frame, Instant now) {

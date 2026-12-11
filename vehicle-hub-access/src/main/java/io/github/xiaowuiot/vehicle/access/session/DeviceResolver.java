@@ -37,7 +37,7 @@ public class DeviceResolver {
         return switch (protocol) {
             // 国标设备编码由平台的终端目录一并解析（国标设备表），和 808 一样走契约要求的缓存
             case JT808, GB28181 -> jt808(terminalId);
-            case GB32960, HJ1239 -> vin(terminalId);
+            case GB32960, HJ1239, HJ1322 -> vin(terminalId);
         };
     }
 }

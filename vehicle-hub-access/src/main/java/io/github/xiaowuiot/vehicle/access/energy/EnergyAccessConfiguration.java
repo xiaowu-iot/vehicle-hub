@@ -18,7 +18,8 @@ import java.time.Clock;
 import java.time.ZoneId;
 
 /**
- * GB/T 32960（{@code vh.access.gb32960.enabled}）与 HJ 1239（{@code vh.access.hj1239.enabled}）接入，默认都开启。
+ * GB/T 32960（{@code vh.access.gb32960.enabled}）、HJ 1239（{@code vh.access.hj1239.enabled}）、
+ * HJ 1322（{@code vh.access.hj1322.enabled}）接入，默认都开启。
  */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnHubRole(HubRole.ACCESS)
@@ -34,6 +35,12 @@ public class EnergyAccessConfiguration {
     @ConditionalOnProperty(prefix = "vh.access.hj1239", name = "enabled", havingValue = "true", matchIfMissing = true)
     EnergyAccessServer hj1239AccessServer(AccessProperties props, Context ctx) {
         return ctx.server(EnergyDialect.HJ1239, props.getHj1239());
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "vh.access.hj1322", name = "enabled", havingValue = "true", matchIfMissing = true)
+    EnergyAccessServer hj1322AccessServer(AccessProperties props, Context ctx) {
+        return ctx.server(EnergyDialect.HJ1322, props.getHj1322());
     }
 
     @Bean

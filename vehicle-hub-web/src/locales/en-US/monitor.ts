@@ -57,7 +57,7 @@ export default {
     sensorEmpty: 'The terminal model has no sensor template, or no data received yet',
     extras: 'Additional info',
     tabEnergy: 'New energy',
-    energyEmpty: 'No GB/T 32960 / HJ 1239 data',
+    energyEmpty: 'No GB/T 32960 / HJ 1239 / HJ 1322 data',
     tabTerminal: 'Terminals',
     noTerminal: 'No terminal bound',
   },

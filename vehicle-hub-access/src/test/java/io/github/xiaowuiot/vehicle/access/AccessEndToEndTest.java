@@ -10,6 +10,7 @@ import io.github.xiaowuiot.protocol.gb32960.Gb32960;
 import io.github.xiaowuiot.protocol.gb32960.GbFrame;
 import io.github.xiaowuiot.protocol.gb32960.GbFrameDecoder;
 import io.github.xiaowuiot.protocol.gb32960.GbFrameEncoder;
+import io.github.xiaowuiot.protocol.gb32960.Hj1322;
 import io.github.xiaowuiot.protocol.jt808.Jt808Header;
 import io.github.xiaowuiot.protocol.jt808.Jt808Message;
 import io.github.xiaowuiot.protocol.jt808.Jt808Version;
@@ -139,7 +140,8 @@ class AccessEndToEndTest {
                         "vh.access.jt808.port=0",
                         "vh.access.adas.port=0",
                         "vh.access.gb32960.port=0",
-                        "vh.access.hj1239.enabled=false")
+                        "vh.access.hj1239.enabled=false",
+                        "vh.access.hj1322.enabled=false")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context).hasSingleBean(DeviceAuthenticator.class);
@@ -152,6 +154,26 @@ class AccessEndToEndTest {
                             context.getBean(RawMessageLog.class), context.getBean(FileStore.class), events,
                             context.getBean(Jt808AccessServer.class).port(), adasPort);
                     gb32960Flow(events, context.getBean(EnergyAccessServer.class).port());
+                });
+    }
+
+    /** HJ 1322 走真实 TCP：GB 17691 帧头，平台不应答，实时数据进事件和轨迹。 */
+    @Test
+    void hj1322OverRealTcp() throws Exception {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(CoreAutoConfiguration.class, AccessAutoConfiguration.class))
+                .withUserConfiguration(AccessConfiguration.class, EnergyAccessConfiguration.class)
+                .withPropertyValues(
+                        "vh.data-dir=" + dataDir.toString().replace('\\', '/'),
+                        "vh.public-host=127.0.0.1",
+                        "vh.access.gb32960.enabled=false",
+                        "vh.access.hj1239.enabled=false",
+                        "vh.access.hj1322.port=0")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    List<HubEvent> events = new CopyOnWriteArrayList<>();
+                    context.getBean(EventBus.class).subscribe(EventBus.Spec.of("e2e-hj1322"), events::add);
+                    hj1322Flow(events, context.getBean(EnergyAccessServer.class).port());
                 });
     }
 
@@ -351,6 +373,49 @@ class AccessEndToEndTest {
         LocationReported location = await(events, LocationReported.class, e -> e.device().terminalId().equals(VIN));
         assertThat(location.position().lat()).isEqualTo(22.54);
         assertThat(location.position().mileage()).isEqualTo(1234.5);
+        ch.close().sync();
+    }
+
+    private void hj1322Flow(List<HubEvent> events, int port) throws Exception {
+        String mein = "MEIN0000000000001";
+        BlockingQueue<GbFrame> inbox = new LinkedBlockingQueue<>();
+        Channel ch = connect(port, pipeline -> pipeline
+                .addLast(new GbFrameDecoder(GbFrame.Header.GB17691))
+                .addLast(new GbFrameEncoder())
+                .addLast(new SimpleChannelInboundHandler<GbFrame>() {
+                    @Override
+                    protected void channelRead0(ChannelHandlerContext ctx, GbFrame msg) {
+                        inbox.add(msg);
+                    }
+                }));
+
+        ch.writeAndFlush(GbFrame.gb17691(Hj1322.LOGIN, mein, 1, GbFrame.PLAIN,
+                Hj1322.Login.encode(BEIJING, 1, "89860000000000000001")));
+        DeviceConnected online = await(events, DeviceConnected.class, e -> e.session().protocol() == Protocol.HJ1322);
+        assertThat(online.device().terminalId()).isEqualTo(mein);
+
+        Hj1322.Realtime r = new Hj1322.Realtime();
+        r.time = BEIJING;
+        r.flow = 1;
+        r.position = Hj1322.Position.of(114.05, 22.54);
+        r.stream = new Hj1322.Stream();
+        r.stream.speed = 6.0;
+        r.stream.noxDown = 45.5;
+        r.stats = new Hj1322.Stats();
+        r.stats.avgPower = 85.3;
+        r.signR = new byte[32];
+        r.signS = new byte[32];
+        ch.writeAndFlush(GbFrame.gb17691(Hj1322.REALTIME, mein, 1, GbFrame.PLAIN, r.encode()));
+
+        EnergyReported energy = await(events, EnergyReported.class, e -> e.command() == Hj1322.REALTIME);
+        assertThat(energy.vin()).isEqualTo(mein);
+        assertThat(energy.protocol()).isEqualTo(Protocol.HJ1322);
+        assertThat(energy.data()).containsEntry("signed", true);
+        assertThat(energy.data().get("stats")).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP)
+                .containsEntry("avgPower", 85.3);
+        LocationReported location = await(events, LocationReported.class, e -> e.device().terminalId().equals(mein));
+        assertThat(location.position().lng()).isEqualTo(114.05);
+        assertThat(inbox).as("HJ 1322 平台不应答").isEmpty();
         ch.close().sync();
     }
 

@@ -1,7 +1,7 @@
 package io.github.xiaowuiot.vehicle.core.device;
 
 /**
- * 平台支持的协议。终端号在不同协议里含义不同：808 / 1078 是终端手机号（SIM 卡号），32960 / HJ 1239 是 VIN，
+ * 平台支持的协议。终端号在不同协议里含义不同：808 / 1078 是终端手机号（SIM 卡号），32960 / HJ 1239 是 VIN，HJ 1322 是机械环保代码，
  * GB/T 28181 是 20 位国标设备编码。
  */
 public enum Protocol {
@@ -15,6 +15,8 @@ public enum Protocol {
     GB32960,
     /** HJ 1239 重型柴油车排放 */
     HJ1239,
+    /** HJ 1322 非道路移动机械排放（终端号是 17 位机械环保代码 MEIN） */
+    HJ1322,
     /** GB/T 28181 视频监控设备（车载云台、球机、车载 NVR），信令在接入角色，媒体交给 ZLMediaKit */
     GB28181
 }

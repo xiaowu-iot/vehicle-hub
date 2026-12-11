@@ -22,7 +22,7 @@ java -jar vehicle-hub-server/target/vehicle-hub.jar
 | 模块 | 包 | 内容 | 依赖 |
 |---|---|---|---|
 | `vehicle-hub-core` | `core` | 事件模型、事件总线、模块之间的接口（SPI）、地理计算、文件存储 | — |
-| `vehicle-hub-access` | `access` | 808 / 主动安全附件 / 19056 / 32960 / HJ 1239 接入，GB/T 28181 信令，会话，指令网关 | core、协议库 |
+| `vehicle-hub-access` | `access` | 808 / 主动安全附件 / 19056 / 32960 / HJ 1239 / HJ 1322 接入，GB/T 28181 信令，会话，指令网关 | core、协议库 |
 | `vehicle-hub-media` | `media` | 1078 收流、HTTP-FLV、回放、对讲、RTMP 转推 | core、protocol-jt1078 |
 | `vehicle-hub-platform` | `platform` | 认证权限、台账、监控、轨迹、报警规则、围栏、指令、报表、设置、开放接口 | core |
 | `vehicle-hub-integration` | `integration` | 数据推送、808 转发、809 | core、protocol-jt808 / jt809 |
@@ -106,7 +106,7 @@ platform 的初始化脚本把这些权限点全部写进权限表，内置「�
 ## 7. 配置
 
 - 每个模块一个 `@ConfigurationProperties` 类，前缀 `vh.<模块>`，**默认值写在类里**，`application.yml` 只在需要改默认值时写。
-- 端口默认值：Web 8086，808 7808，主动安全附件 7809，1078 收流 7810，809 从链路 7812，809 上级角色监听 7813，32960 7814，HJ 1239 7815，GB/T 28181 SIP 5060。
+- 端口默认值：Web 8086，808 7808，主动安全附件 7809，1078 收流 7810，809 从链路 7812，809 上级角色监听 7813，32960 7814，HJ 1239 7815，HJ 1322 7816，GB/T 28181 SIP 5060。
 - 可选功能（MQTT、Kafka、AI）默认关闭，没配置时不影响启动。
 
 ## 8. 测试

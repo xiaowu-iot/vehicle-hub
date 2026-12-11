@@ -5,6 +5,7 @@ import io.github.xiaowuiot.protocol.gb32960.Gb32960;
 import io.github.xiaowuiot.protocol.gb32960.GbFrame;
 import io.github.xiaowuiot.protocol.gb32960.GbFrameDecoder;
 import io.github.xiaowuiot.protocol.gb32960.Hj1239;
+import io.github.xiaowuiot.protocol.gb32960.Hj1322;
 import io.github.xiaowuiot.vehicle.access.AccessProperties;
 import io.github.xiaowuiot.vehicle.access.TestSupport.CapturingBus;
 import io.github.xiaowuiot.vehicle.access.metrics.AccessMetrics;
@@ -38,7 +39,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 32960 / HJ 1239 接入：协议库的 Gb32960Server 流水线（经 {@code initPipeline} 装到 EmbeddedChannel 上）
+ * 32960 / HJ 1239 / HJ 1322 接入：协议库的 Gb32960Server 流水线（经 {@code initPipeline} 装到 EmbeddedChannel 上）
  * + 本模块的帧旁路和事件转换。报文都用协议库编码。
  */
 class EnergyAccessServerTest {
@@ -162,20 +163,107 @@ class EnergyAccessServerTest {
     }
 
     @Test
-    void hj1239UsesItsOwnLoginLayoutAndSessionName() {
+    void hj1239UsesGb17691HeaderAndRepliesOnlyTimeSync() {
         EmbeddedChannel ch = connect(EnergyDialect.HJ1239);
 
-        GbFrame reply = request(ch, new GbFrame(Hj1239.LOGIN, GbFrame.CMD, VIN, GbFrame.PLAIN,
-                Hj1239.Login.encode(BEIJING, 3, ICCID)));
-
-        assertThat(reply.response).isEqualTo(GbFrame.OK);
+        ch.writeInbound(wire(GbFrame.gb17691(Hj1239.LOGIN, VIN, 4, GbFrame.PLAIN, Hj1239.Login.encode(BEIJING, 3, ICCID))));
+        assertThat(ch.<Object>readOutbound()).as("GB 17691 帧头没有应答标志，登入不应答").isNull();
         assertThat(sessions.get(VIN).getProtocol()).isEqualTo(AccessProtocol.HJ1239.sessionName());
         assertThat(bus.of(EnergyReported.class)).singleElement().satisfies(e -> {
             assertThat(e.protocol()).isEqualTo(Protocol.HJ1239);
             assertThat(e.data()).containsEntry("iccid", ICCID).containsEntry("serial", 3);
         });
-        GbFrame time = request(ch, new GbFrame(Hj1239.TIME_SYNC, GbFrame.CMD, VIN, GbFrame.PLAIN, new byte[0]));
+        GbFrame time = requestGb17691(ch, GbFrame.gb17691(Hj1239.TIME_SYNC, VIN, 4, GbFrame.PLAIN, new byte[0]));
+        assertThat(time.version).isEqualTo(4);
         assertThat(Gb32960.TimeSync.decode(time.data)).isEqualTo(LocalDateTime.ofInstant(NOW, ZONE));
+
+        Hj1239.Realtime r = new Hj1239.Realtime();
+        r.time = BEIJING;
+        r.obd = new Hj1239.Obd();
+        r.obd.mil = 1;
+        r.obd.vin = VIN;
+        r.stream = new Hj1239.Stream();
+        r.stream.speed = 45.5;
+        r.stream.noxDown = 120.4;
+        r.stream.location = Hj1239.Location.of(114.05, 22.54, 1234.5);
+        r.signR = new byte[32];
+        r.signS = new byte[32];
+        ch.writeInbound(wire(GbFrame.gb17691(Hj1239.REALTIME, VIN, 4, GbFrame.PLAIN, r.encode())));
+        assertThat(bus.of(EnergyReported.class)).last().satisfies(e -> {
+            assertThat(e.command()).isEqualTo(Hj1239.REALTIME);
+            assertThat(e.data()).containsEntry("signed", true).containsKeys("obd", "stream", "position");
+            assertThat(e.data().get("obd")).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP)
+                    .containsEntry("mil", 1).containsEntry("vin", VIN);
+        });
+        assertThat(bus.of(LocationReported.class)).singleElement().satisfies(e -> {
+            assertThat(e.position().lat()).isEqualTo(22.54);
+            assertThat(e.position().mileage()).isEqualTo(1234.5);
+        });
+
+        ch.writeInbound(wire(GbFrame.gb17691(Hj1239.REMOVAL_ALARM, VIN, 4, GbFrame.PLAIN,
+                Hj1239.RemovalAlarm.encode(BEIJING, 2, Hj1239.Location.of(114.05, 22.54, null)))));
+        assertThat(bus.of(EnergyReported.class)).last().satisfies(e -> {
+            assertThat(e.command()).isEqualTo(Hj1239.REMOVAL_ALARM);
+            assertThat(e.data()).containsEntry("event", "removalAlarm").containsEntry("serial", 2);
+        });
+        ch.writeInbound(wire(GbFrame.gb17691(Hj1239.LOGOUT, VIN, 4, GbFrame.PLAIN, Gb32960.Logout.encode(BEIJING, 3))));
+        assertThat(ch.<Object>readOutbound()).isNull();
+        assertThat(registry.isOnline(VIN)).as("登出后结束会话").isFalse();
+    }
+
+    @Test
+    void hj1322UsesGb17691HeaderAndRepliesOnlyTimeSync() {
+        String mein = "MEIN0000000000001";
+        EmbeddedChannel ch = connect(EnergyDialect.HJ1322);
+
+        ch.writeInbound(wire(GbFrame.gb17691(Hj1322.LOGIN, mein, 2, GbFrame.PLAIN, Hj1322.Login.encode(BEIJING, 3, ICCID))));
+        assertThat(ch.<Object>readOutbound()).as("HJ 1322 不应答").isNull();
+        assertThat(sessions.get(mein).getProtocol()).isEqualTo(AccessProtocol.HJ1322.sessionName());
+        assertThat(bus.of(DeviceConnected.class)).singleElement()
+                .satisfies(e -> assertThat(e.session().protocol()).isEqualTo(Protocol.HJ1322));
+        assertThat(bus.of(EnergyReported.class)).singleElement().satisfies(e -> {
+            assertThat(e.protocol()).isEqualTo(Protocol.HJ1322);
+            assertThat(e.data()).containsEntry("iccid", ICCID).containsEntry("serial", 3);
+        });
+
+        Hj1322.Realtime r = new Hj1322.Realtime();
+        r.time = BEIJING;
+        r.flow = 1;
+        r.position = Hj1322.Position.of(114.05, 22.54);
+        r.stream = new Hj1322.Stream();
+        r.stream.speed = 8.5;
+        r.stream.noxDown = 45.5;
+        r.stream.egrActual = 12.5;
+        ch.writeInbound(wire(GbFrame.gb17691(Hj1322.REALTIME, mein, 2, GbFrame.PLAIN, r.encode())));
+        assertThat(bus.of(EnergyReported.class)).last().satisfies(e -> {
+            assertThat(e.command()).isEqualTo(Hj1322.REALTIME);
+            assertThat(e.collectedAt()).isEqualTo(BEIJING.atZone(ZONE).toInstant());
+            assertThat(e.data()).containsKeys("position", "stream").doesNotContainKey("diag");
+            assertThat(e.data().get("stream")).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP)
+                    .containsEntry("noxDown", 45.5).containsEntry("egrActual", 12.5).doesNotContainKey("rpm");
+        });
+        assertThat(bus.of(LocationReported.class)).singleElement().satisfies(e -> {
+            assertThat(e.position().lat()).isEqualTo(22.54);
+            assertThat(e.position().speed()).isEqualTo(8.5);
+            assertThat(e.position().mileage()).as("HJ 1322 不带里程").isNull();
+        });
+
+        ch.writeInbound(wire(GbFrame.gb17691(Hj1322.REMOVAL_ALARM, mein, 2, GbFrame.PLAIN,
+                Hj1322.RemovalAlarm.encode(BEIJING, 1, Hj1322.Position.of(114.05, 22.54)))));
+        assertThat(bus.of(EnergyReported.class)).last().satisfies(e -> {
+            assertThat(e.command()).isEqualTo(Hj1322.REMOVAL_ALARM);
+            assertThat(e.data()).containsEntry("event", "removalAlarm").containsEntry("serial", 1);
+        });
+        GbFrame time = requestGb17691(ch, GbFrame.gb17691(Hj1322.TIME_SYNC, mein, 2, GbFrame.PLAIN, new byte[0]));
+        assertThat(Gb32960.TimeSync.decode(time.data)).as("校时回平台当前时间").isEqualTo(LocalDateTime.ofInstant(NOW, ZONE));
+
+        ch.writeInbound(wire(GbFrame.gb17691(Hj1322.LOGOUT, mein, 2, GbFrame.PLAIN, Gb32960.Logout.encode(BEIJING, 3))));
+        assertThat(ch.<Object>readOutbound()).isNull();
+        assertThat(registry.isOnline(mein)).as("登出后结束会话").isFalse();
+        assertThat(bus.of(DeviceDisconnected.class)).singleElement()
+                .satisfies(e -> assertThat(e.reason()).isEqualTo("车辆登出"));
+        assertThat(rawLog.recent(mein, 20)).hasSize(6)
+                .filteredOn(m -> m.direction() == RawMessageLog.Direction.DOWN).as("只有校时应答").hasSize(1);
     }
 
     @Test
@@ -208,6 +296,18 @@ class EnergyAccessServerTest {
         ByteBuf out = ch.readOutbound();
         assertThat(out).as("应答 0x%02X", frame.command).isNotNull();
         EmbeddedChannel decoder = new EmbeddedChannel(new GbFrameDecoder());
+        decoder.writeInbound(out);
+        GbFrame reply = decoder.readInbound();
+        assertThat(reply.command).isEqualTo(frame.command);
+        return reply;
+    }
+
+    /** GB 17691 帧头（HJ 1239 / HJ 1322）：发一帧，取平台的应答。 */
+    private static GbFrame requestGb17691(EmbeddedChannel ch, GbFrame frame) {
+        ch.writeInbound(wire(frame));
+        ByteBuf out = ch.readOutbound();
+        assertThat(out).as("应答 0x%02X", frame.command).isNotNull();
+        EmbeddedChannel decoder = new EmbeddedChannel(new GbFrameDecoder(GbFrame.Header.GB17691));
         decoder.writeInbound(out);
         GbFrame reply = decoder.readInbound();
         assertThat(reply.command).isEqualTo(frame.command);

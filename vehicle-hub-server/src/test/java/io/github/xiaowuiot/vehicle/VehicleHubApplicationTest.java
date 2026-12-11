@@ -26,6 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "vh.access.adas.port=0",
         "vh.access.gb32960.port=0",
         "vh.access.hj1239.port=0",
+        "vh.access.hj1322.port=0",
         "vh.media.port=0",
         "logging.file.name="
 })

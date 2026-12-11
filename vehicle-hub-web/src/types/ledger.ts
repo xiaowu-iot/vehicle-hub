@@ -1,6 +1,6 @@
 import type { Id, Instant } from './common'
 
-export type Protocol = 'JT808' | 'JT1078' | 'JT809' | 'GB32960' | 'HJ1239' | 'GB28181'
+export type Protocol = 'JT808' | 'JT1078' | 'JT809' | 'GB32960' | 'HJ1239' | 'HJ1322' | 'GB28181'
 export type DeviceStatus = 'ACTIVE' | 'DISABLED' | 'RETIRED'
 export type SimStatus = 'INACTIVE' | 'ACTIVE' | 'SUSPENDED' | 'CANCELLED'
 export type RegistrationStatus = 'PENDING' | 'APPROVED' | 'REJECTED'

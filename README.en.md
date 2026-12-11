@@ -20,7 +20,7 @@ Device access → live monitoring → alarm handling → video → data push →
 
 ## Highlights
 
-- **Full coverage of the standard protocols**: JT/T 808 (2011 / 2013 / 2019 mixed), JT/T 1078 audio and video, JT/T 809 platform interconnection, active safety (Jiangsu, Guangdong, Zhejiang, Sichuan and other regional standards), GB/T 19056 driving recorders, GB/T 32960 new energy vehicles, HJ 1239 heavy-duty diesel vehicles, GB/T 28181 (2016 / 2022) vehicle PTZ cameras, dome cameras and NVRs
+- **Full coverage of the standard protocols**: JT/T 808 (2011 / 2013 / 2019 mixed), JT/T 1078 audio and video, JT/T 809 platform interconnection, active safety (Jiangsu, Guangdong, Zhejiang, Sichuan and other regional standards), GB/T 19056 driving recorders, GB/T 32960 new energy vehicles, HJ 1239 heavy-duty diesel vehicles, HJ 1322 non-road mobile machinery, GB/T 28181 (2016 / 2022) vehicle PTZ cameras, dome cameras and NVRs
 - **AI-assisted command-center screen**: live vehicles and alarms on a real base map; click a vehicle for its track, live video, playback, two-way talk and commands; AI reads out situation briefings, and with AI on duty every new alarm gets handling advice you can apply in one click
 - **Closed-loop alarms**: terminal alarms, platform rules (overspeed, fatigue, offline, geofences, route deviation…) and active safety handled in one place; when attachments are missing, pull the recordings and track of the alarm period to reconstruct the incident
 - **Video out of the box**: JT/T 1078 live video pulled on demand and shared by many viewers, recording playback and two-way talk; GB/T 28181 channels bound to vehicles play next to the 1078 channels, with PTZ control on the page; FLV, WS-FLV, HLS (m3u8), fMP4 (mp4), TS, RTSP, RTMP and WebRTC URLs for third parties via ZLMediaKit
@@ -83,7 +83,7 @@ docker compose -f docker/compose.yaml --profile media up -d   # plus ZLMediaKit 
 
 ## Features
 
-- **Device access**: mixed JT/T 808-2011 / 2013 / 2019, protocol version and active safety regional standard per terminal or model; alarm attachment service; GB/T 19056, GB/T 32960, HJ 1239; GB/T 28181 registration (digest MD5 / SHA-256), keepalive, catalog, device info, mobile position subscription; unregistered terminals auto-registered, held for review or rejected
+- **Device access**: mixed JT/T 808-2011 / 2013 / 2019, protocol version and active safety regional standard per terminal or model; alarm attachment service; GB/T 19056, GB/T 32960, HJ 1239, HJ 1322; GB/T 28181 registration (digest MD5 / SHA-256), keepalive, catalog, device info, mobile position subscription; unregistered terminals auto-registered, held for review or rejected
 - **Live monitoring**: WebSocket push, smooth with thousands of vehicles; vehicle tree grouped by organization; 23 top-down vehicle-type icons colored by status; device shadow, message monitor
 - **Track playback**: colored by speed (green when normal, red when speeding, darker when faster), dashed where data is missing; stops, mileage, drift filtering
 - **Alarms**: terminal alarm flags, platform rules (overspeed, fatigue, offline, overtime parking, geofence enter / exit, zone overspeed, dwell, route deviation), active safety; recordings and track for the alarm period; closed-loop handling; DingTalk, WeCom, Feishu, email and webhook notifications
@@ -107,7 +107,7 @@ The platform contains no industry-specific business logic. Industry systems conn
 | 7810 | JT/T 1078 audio / video ingest |
 | 7812 | JT/T 809 sub link (as a subordinate) |
 | 7813 | JT/T 809 subordinate platforms (as a superior, off by default) |
-| 7814 / 7815 | GB/T 32960 / HJ 1239 |
+| 7814 / 7815 / 7816 | GB/T 32960 / HJ 1239 / HJ 1322 |
 | 5060 (UDP + TCP) | GB/T 28181 SIP signaling |
 | 5061 (UDP) | GB/T 28181 cascading (as a subordinate platform), not bound while no superior is enabled |
 | 30000-35000 (UDP + TCP) | GB/T 28181 media, on ZLMediaKit (`rtp_proxy.port_range`, one port per live stream, can be narrowed) |
@@ -154,7 +154,7 @@ npm run type-check && npm run lint && npm run i18n:check
 
 ```
 vehicle-hub-core/          Shared kernel: event model, event bus, module interfaces, geo utilities, file storage
-vehicle-hub-access/        Device access: 808, active safety attachments, 19056, 32960 / HJ 1239, 28181 SIP signaling, sessions and command gateway
+vehicle-hub-access/        Device access: 808, active safety attachments, 19056, 32960 / HJ 1239 / HJ 1322, 28181 SIP signaling, sessions and command gateway
 vehicle-hub-media/         Media: 1078 ingest, HTTP-FLV, playback, talk, video forwarding, GB/T 28181 live view (ZLMediaKit)
 vehicle-hub-platform/      Platform: auth, ledger, monitoring, tracks, alarms, geofences, notifications, reports, OTA, open API, screen
 vehicle-hub-integration/   Interconnection: data push, 808 forwarding, 809, 28181 cascading

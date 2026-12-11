@@ -21,6 +21,7 @@ public enum AccessProtocol {
     JT808(Jt808CommandSender.PROTOCOL, Protocol.JT808),
     GB32960(Gb32960Server.Dialect.GB32960.protocol(), Protocol.GB32960),
     HJ1239(Gb32960Server.Dialect.HJ1239.protocol(), Protocol.HJ1239),
+    HJ1322(Gb32960Server.Dialect.HJ1322.protocol(), Protocol.HJ1322),
     GB28181(Gb28181SipServer.PROTOCOL, Protocol.GB28181);
 
     private static final Map<String, AccessProtocol> BY_NAME = Arrays.stream(values())

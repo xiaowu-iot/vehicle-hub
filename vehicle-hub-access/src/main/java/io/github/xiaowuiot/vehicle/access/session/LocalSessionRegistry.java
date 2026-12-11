@@ -107,6 +107,7 @@ public class LocalSessionRegistry implements SessionRegistry {
             }
             case GB32960 -> "2016";
             case HJ1239 -> "2021";
+            case HJ1322 -> "2023";
             case GB28181 -> null;
         };
     }

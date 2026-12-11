@@ -57,7 +57,7 @@ export default {
     sensorEmpty: '终端型号没有配置传感器模板，或还没收到数据',
     extras: '附加信息',
     tabEnergy: '新能源',
-    energyEmpty: '没有 GB/T 32960 / HJ 1239 数据',
+    energyEmpty: '没有 GB/T 32960 / HJ 1239 / HJ 1322 数据',
     tabTerminal: '终端',
     noTerminal: '没有绑定终端',
   },

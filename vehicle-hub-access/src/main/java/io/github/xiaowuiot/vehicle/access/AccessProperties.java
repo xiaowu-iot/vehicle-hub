@@ -23,6 +23,8 @@ public class AccessProperties {
 
     private Energy hj1239 = new Energy(7815);
 
+    private Energy hj1322 = new Energy(7816);
+
     private Gb28181 gb28181 = new Gb28181();
 
     private RawLog rawLog = new RawLog();

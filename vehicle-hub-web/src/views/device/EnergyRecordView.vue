@@ -6,7 +6,7 @@ import { useTable } from '@/composables/useTable'
 import type { Id } from '@/types/common'
 import { rangeParams } from '@/utils/dates'
 import { formatTime } from '@/utils/format'
-import { ENERGY_COMMANDS } from '@/utils/jt808'
+import { energyCommandName } from '@/utils/jt808'
 import JsonBlock from '@/components/common/JsonBlock.vue'
 import TablePager from '@/components/common/TablePager.vue'
 import RecordFilter from './RecordFilter.vue'
@@ -49,7 +49,7 @@ function reset() {
         </el-table-column>
         <el-table-column :label="t('device.energy.command')" width="120">
           <template #default="{ row }">
-            {{ ENERGY_COMMANDS[row.command] ?? `0x${row.command.toString(16)}` }}
+            {{ energyCommandName(row.protocol, row.command) }}
           </template>
         </el-table-column>
         <el-table-column :label="t('device.energy.collectedAt')" width="170">

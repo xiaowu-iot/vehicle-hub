@@ -3,6 +3,7 @@ package io.github.xiaowuiot.vehicle.access.energy;
 import io.github.xiaowuiot.protocol.gb32960.Gb32960;
 import io.github.xiaowuiot.protocol.gb32960.GbFrame;
 import io.github.xiaowuiot.protocol.gb32960.Hj1239;
+import io.github.xiaowuiot.protocol.gb32960.Hj1322;
 import io.github.xiaowuiot.protocol.gb32960.server.Gb32960Server;
 import io.github.xiaowuiot.vehicle.access.session.AccessProtocol;
 import io.github.xiaowuiot.vehicle.access.support.Values;
@@ -11,8 +12,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * GB/T 32960 与 HJ 1239 的差异：两者帧格式相同（{@link GbFrame}），命令字和数据单元不同。
- * 接入服务（协议库的 {@link Gb32960Server}）、会话、应答流程完全共用，只有这里按标准区分。
+ * GB/T 32960、HJ 1239、HJ 1322 的差异：切包方式相同（{@link GbFrame}），帧头排布（HJ 1239 / HJ 1322 是 GB 17691 帧头，没有应答标志）、
+ * 命令字和数据单元不同。接入服务（协议库的 {@link Gb32960Server}）、会话流程共用，只有这里按标准区分。
  */
 public enum EnergyDialect {
 
@@ -51,6 +52,10 @@ public enum EnergyDialect {
         }
     },
 
+    /**
+     * HJ 1239 重型车：GB 17691 帧头（没有应答标志，只回校时），每条信息带自己的采集时间，末尾带签名。
+     * 位置和累计里程在 DPF/SCR 或 TWC 数据流里。无效值（0xFF / 0xFFFF）不放进数据。
+     */
     HJ1239(AccessProtocol.HJ1239, Gb32960Server.Dialect.HJ1239, "HJ 1239 接入服务",
             Hj1239.LOGIN, Hj1239.REALTIME, Hj1239.REISSUE, Hj1239.LOGOUT, -1, Hj1239.TIME_SYNC) {
         @Override
@@ -64,21 +69,147 @@ public enum EnergyDialect {
             Hj1239.Realtime r = Hj1239.Realtime.decode(data);
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("flow", r.flow);
-            if (r.obdProtocol != null) {
-                m.put("obd", ordered("protocol", r.obdProtocol, "mil", r.mil, "diagSupport", r.diagSupport,
-                        "readiness", r.readiness, "vin", r.obdVin, "faultCodes", r.faultCodes));
+            Hj1239.Obd o = r.obd;
+            if (o != null) {
+                m.put("obd", ordered("time", o.time, "protocol", o.protocol, "mil", o.mil,
+                        "diagSupport", o.diagSupport, "readiness", o.readiness, "vin", o.vin, "calId", o.calId,
+                        "cvn", o.cvn, "iupr", o.iupr, "faultCodes", o.faultCodes));
             }
-            if (r.hasStream) {
-                m.put("stream", ordered("speed", r.speed, "pressure", r.pressure, "netTorque", r.netTorque,
-                        "frictionTorque", r.frictionTorque, "rpm", r.rpm, "fuelFlow", r.fuelFlow, "noxUp", r.noxUp,
-                        "noxDown", r.noxDown, "urea", r.urea, "airFlow", r.airFlow, "scrInTemp", r.scrInTemp,
-                        "scrOutTemp", r.scrOutTemp, "dpfDiff", r.dpfDiff, "coolantTemp", r.coolantTemp,
-                        "fuelLevel", r.fuelLevel, "located", r.located, "lng", r.lng, "lat", r.lat,
-                        "mileage", r.mileage));
+            Hj1239.Stream s = r.stream;
+            if (s != null) {
+                m.put("stream", ordered("time", s.time, "speed", s.speed, "pressure", s.pressure,
+                        "netTorque", s.netTorque, "frictionTorque", s.frictionTorque, "rpm", s.rpm,
+                        "fuelFlow", s.fuelFlow, "noxUp", s.noxUp, "noxDown", s.noxDown, "urea", s.urea,
+                        "airFlow", s.airFlow, "scrInTemp", s.scrInTemp, "scrOutTemp", s.scrOutTemp,
+                        "dpfDiff", s.dpfDiff, "coolantTemp", s.coolantTemp, "fuelLevel", s.fuelLevel));
             }
-            Fix fix = r.hasStream && r.located && !(r.lng == 0 && r.lat == 0)
-                    ? new Fix(r.lng, r.lat, r.speed, r.mileage) : null;
+            Hj1239.Twc w = r.twc;
+            if (w != null) {
+                m.put("twc", ordered("time", w.time, "withNox", w.withNox, "speed", w.speed, "pressure", w.pressure,
+                        "netTorque", w.netTorque, "frictionTorque", w.frictionTorque, "rpm", w.rpm,
+                        "fuelFlow", w.fuelFlow, "o2Up", w.o2Up, "o2Down", w.o2Down, "noxDown", w.noxDown,
+                        "airFlow", w.airFlow, "coolantTemp", w.coolantTemp, "twcTemp", w.twcTemp));
+            }
+            Hj1239.Hybrid h = r.hybrid;
+            if (h != null) {
+                m.put("hybrid", ordered("time", h.time, "motorRpm", h.motorRpm, "motorLoad", h.motorLoad,
+                        "batteryVoltage", h.batteryVoltage, "batteryCurrent", h.batteryCurrent, "soc", h.soc));
+            }
+            Hj1239.Supplement sp = r.supplement;
+            if (sp != null) {
+                m.put("supplement", ordered("time", sp.time, "torqueMode", sp.torqueMode,
+                        "accelerator", sp.accelerator, "totalFuel", sp.totalFuel, "ureaTankTemp", sp.ureaTankTemp,
+                        "ureaDosing", sp.ureaDosing, "totalUrea", sp.totalUrea, "dpfExhaustTemp", sp.dpfExhaustTemp));
+            }
+            Hj1239.Location loc = r.location();
+            if (loc != null) {
+                m.put("position", location(loc));
+            }
+            m.put("signed", r.signR != null);
+            Fix fix = null;
+            if (loc != null && loc.located && loc.lng != null && loc.lat != null && !(loc.lng == 0 && loc.lat == 0)) {
+                Double speed = s != null && s.speed != null ? s.speed : w != null ? w.speed : null;
+                fix = new Fix(loc.lng, loc.lat, speed == null ? 0 : speed, loc.mileage);
+            }
             return new Realtime(r.time, Values.immutableMap(m), fix);
+        }
+
+        @Override
+        Other decodeOther(int command, byte[] data) {
+            if (command == Hj1239.REMOVAL_ALARM) {
+                Hj1239.RemovalAlarm a = Hj1239.RemovalAlarm.decode(data);
+                return new Other(a.time, Values.immutableMap(ordered("event", "removalAlarm", "time", a.time,
+                        "serial", a.serial, "position", a.location == null ? null : location(a.location))));
+            }
+            if (command == Hj1239.ACTIVATION) {
+                Hj1239.Activation a = Hj1239.Activation.decode(data);
+                return new Other(a.time, Values.immutableMap(ordered("event", "activation", "time", a.time,
+                        "chipId", a.chipId, "vin", a.vin, "signed", a.signR != null)));
+            }
+            return null;
+        }
+
+        private Map<String, Object> location(Hj1239.Location l) {
+            return ordered("located", l.located, "lng", l.lng, "lat", l.lat, "mileage", l.mileage);
+        }
+    },
+
+    /**
+     * HJ 1322 非道路移动机械：GB 17691 帧头（没有应答标志，只回校时），识别码是机械环保代码 MEIN；
+     * 位置在实时信息的定位信息里，没有累计里程。无效值（0xFF / 0xFFFF）不放进数据。
+     */
+    HJ1322(AccessProtocol.HJ1322, Gb32960Server.Dialect.HJ1322, "HJ 1322 接入服务",
+            Hj1322.LOGIN, Hj1322.REALTIME, Hj1322.REISSUE, Hj1322.LOGOUT, -1, Hj1322.TIME_SYNC) {
+        @Override
+        Map<String, Object> decodeLogin(byte[] data) {
+            Hj1322.Login l = Hj1322.Login.decode(data);
+            return Values.immutableMap(ordered("time", l.time, "serial", l.serial, "iccid", l.iccid));
+        }
+
+        @Override
+        Realtime decodeRealtime(byte[] data) {
+            Hj1322.Realtime r = Hj1322.Realtime.decode(data);
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("flow", r.flow);
+            if (r.position != null) {
+                m.put("position", position(r.position));
+            }
+            if (r.diag != null) {
+                m.put("diag", ordered("time", r.diag.time, "protocol", r.diag.protocol, "lamp", r.diag.lamp,
+                        "faultCodes", r.diag.faultCodes));
+            }
+            Hj1322.Stream s = r.stream;
+            if (s != null) {
+                m.put("stream", ordered("time", s.time, "speed", s.speed, "pressure", s.pressure,
+                        "netTorque", s.netTorque, "frictionTorque", s.frictionTorque, "rpm", s.rpm,
+                        "fuelFlow", s.fuelFlow, "noxUp", s.noxUp, "noxDown", s.noxDown, "urea", s.urea,
+                        "airFlow", s.airFlow, "scrInTemp", s.scrInTemp, "scrOutTemp", s.scrOutTemp,
+                        "dpfDiff", s.dpfDiff, "coolantTemp", s.coolantTemp, "fuelLevel", s.fuelLevel,
+                        "egrActual", s.egrActual, "egrTarget", s.egrTarget));
+            }
+            Hj1322.Twc w = r.twc;
+            if (w != null) {
+                m.put("twc", ordered("time", w.time, "speed", w.speed, "pressure", w.pressure,
+                        "netTorque", w.netTorque, "frictionTorque", w.frictionTorque, "rpm", w.rpm,
+                        "fuelFlow", w.fuelFlow, "o2Up", w.o2Up, "o2Down", w.o2Down, "noxDown", w.noxDown,
+                        "airFlow", w.airFlow, "coolantTemp", w.coolantTemp, "twcTemp", w.twcTemp));
+            }
+            Hj1322.Stats st = r.stats;
+            if (st != null) {
+                m.put("stats", ordered("time", st.time, "refTorque", st.refTorque, "avgPower", st.avgPower,
+                        "noxUpAvg", st.noxUpAvg, "noxDownAvg", st.noxDownAvg, "noxUpMass", st.noxUpMass,
+                        "noxDownMass", st.noxDownMass, "scrInTempAvg", st.scrInTempAvg,
+                        "scrOutTempAvg", st.scrOutTempAvg, "fuelFlowAvg", st.fuelFlowAvg, "period", st.period,
+                        "validRatio", st.validRatio));
+            }
+            m.put("signed", r.signR != null);
+            Hj1322.Position p = r.position;
+            Fix fix = null;
+            if (p != null && p.located && p.lng != null && p.lat != null && !(p.lng == 0 && p.lat == 0)) {
+                Double speed = s != null && s.speed != null ? s.speed : w != null ? w.speed : null;
+                fix = new Fix(p.lng, p.lat, speed == null ? 0 : speed, null);
+            }
+            return new Realtime(r.time, Values.immutableMap(m), fix);
+        }
+
+        @Override
+        Other decodeOther(int command, byte[] data) {
+            if (command == Hj1322.REMOVAL_ALARM) {
+                Hj1322.RemovalAlarm a = Hj1322.RemovalAlarm.decode(data);
+                return new Other(a.time, Values.immutableMap(ordered("event", "removalAlarm", "time", a.time,
+                        "serial", a.serial, "position", a.position == null ? null : position(a.position))));
+            }
+            if (command == Hj1322.ACTIVATION) {
+                Hj1322.Activation a = Hj1322.Activation.decode(data);
+                return new Other(a.time, Values.immutableMap(ordered("event", "activation", "time", a.time,
+                        "positioningTerminal", a.positioningTerminal, "chipId", a.chipId, "mein", a.mein,
+                        "signed", a.signR != null)));
+            }
+            return null;
+        }
+
+        private Map<String, Object> position(Hj1322.Position p) {
+            return ordered("located", p.located, "disconnected", p.disconnected, "lng", p.lng, "lat", p.lat);
         }
     };
 
@@ -113,6 +244,16 @@ public enum EnergyDialect {
 
     /** 登入的数据单元：采集时间 + 流水号 + ICCID（32960 后面还有可充电储能子系统编码，平台不用）。 */
     abstract Map<String, Object> decodeLogin(byte[] data);
+
+    /** 登入、实时、登出之外要留记录的命令（HJ 1239 / HJ 1322 的拆除报警、激活信息），不需要的返回空。 */
+    Other decodeOther(int command, byte[] data) {
+        return null;
+    }
+
+    /** 帧头有没有应答标志（HJ 1239 / HJ 1322 的 GB 17691 帧头没有）。 */
+    boolean hasResponseFlag() {
+        return serverDialect.hasResponseFlag();
+    }
 
     /** 命令单元的含义。 */
     Command command(int code) {
@@ -173,6 +314,15 @@ public enum EnergyDialect {
     record Realtime(LocalDateTime collectedAt, Map<String, Object> data, Fix fix) {
     }
 
-    record Fix(double lng, double lat, double speed, double mileage) {
+    /**
+     * @param mileage 终端里程，km，没有为空（HJ 1322 不带里程）
+     */
+    record Fix(double lng, double lat, double speed, Double mileage) {
+    }
+
+    /**
+     * @param collectedAt 数据里的时间，没有为空
+     */
+    record Other(LocalDateTime collectedAt, Map<String, Object> data) {
     }
 }

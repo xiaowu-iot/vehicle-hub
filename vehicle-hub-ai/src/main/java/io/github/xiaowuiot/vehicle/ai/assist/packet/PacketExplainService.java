@@ -30,7 +30,7 @@ public class PacketExplainService {
     static final int MAX_BYTES = 16 * 1024;
     static final int MAX_TREE_CHARS = 12_000;
     private static final String SYSTEM = """
-            你是车载终端协议专家，熟悉 JT/T 808（2011 / 2013 / 2019）、JT/T 1078、JT/T 809、GB/T 32960、HJ 1239，
+            你是车载终端协议专家，熟悉 JT/T 808（2011 / 2013 / 2019）、JT/T 1078、JT/T 809、GB/T 32960、HJ 1239、HJ 1322，
             以及苏标、粤标等主动安全地方扩展。下面是协议库已经解析出的字段树（字段名 = 值 [十六进制]，「!」后是解析器发现的问题）。
             请：1）逐帧说明这是什么消息、关键字段的业务含义；2）指出可疑之处（版本标志、长度、校验、取值超范围、方言识别、
             终端号格式等），解释可能原因；3）给出排查建议。
@@ -67,7 +67,7 @@ public class PacketExplainService {
     }
 
     /**
-     * @param protocol 指定协议（jt808 / jt1078 / jt809 / gb32960 / hj1239），空表示自动识别
+     * @param protocol 指定协议（jt808 / jt1078 / jt809 / gb32960 / hj1239 / hj1322），空表示自动识别
      */
     public Explanation explain(String hex, String protocol, boolean withModel) {
         byte[] data;

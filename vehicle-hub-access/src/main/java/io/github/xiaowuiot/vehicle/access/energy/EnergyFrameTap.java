@@ -25,7 +25,7 @@ import org.slf4j.LoggerFactory;
 import java.time.Clock;
 
 /**
- * 32960 / HJ 1239 的帧级旁路：放在协议库的帧编码器和业务 Handler 之间，上下行都能看到完整的 {@link GbFrame}。
+ * 32960 / HJ 1239 / HJ 1322 的帧级旁路：放在协议库的帧编码器和业务 Handler 之间，上下行都能看到完整的 {@link GbFrame}。
  * <ul>
  *   <li>收发计数；每一帧记进 {@link InMemoryRawMessageLog}，有订阅者时上行帧发 {@link RawFrameReceived}；</li>
  *   <li>没有 VIN 的帧直接丢弃（不应答），后面的会话、事件都以 VIN 为键；</li>
@@ -63,7 +63,7 @@ public class EnergyFrameTap extends ChannelDuplexHandler {
             return;
         }
         if (heldByJt808(frame.vin)) {
-            // 这两个标准不鉴权，VIN 是车辆自己报的：所有接入服务共用一个会话表，若放行，随便一个连接报一个
+            // 这几个标准不鉴权，VIN 是车辆自己报的：所有接入服务共用一个会话表，若放行，随便一个连接报一个
             // 808 终端号当 VIN 就能把那台在线的 808 终端顶下线（登入也一样，所以在协议库的 Handler 之前拦）
             FAILURE_LOG.warn("数据包的 VIN 与在线的 808 终端号相同，丢弃", ctx.channel() + " " + frame, null);
             return;
