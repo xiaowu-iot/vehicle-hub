@@ -45,6 +45,7 @@
         <caffeine.version>3.3.1</caffeine.version>
         <paho.version>1.2.5</paho.version>
         <kafka-clients.version>4.4.0</kafka-clients.version>
+        <awssdk.version>2.60.4</awssdk.version>
     </properties>
 
     <dependencyManagement>
@@ -143,6 +144,32 @@
                 <groupId>org.apache.kafka</groupId>
                 <artifactId>kafka-clients</artifactId>
                 <version>${kafka-clients.version}</version>
+            </dependency>
+            <!-- 对象存储（S3 兼容：AWS S3、MinIO、阿里云 OSS、腾讯云 COS）。
+                 只用 JDK 自带 HTTP 的同步客户端，去掉 Netty 和 Apache HttpClient（4 / 5），不和平台的 Netty 版本冲突 -->
+            <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>s3</artifactId>
+                <version>${awssdk.version}</version>
+                <exclusions>
+                    <exclusion>
+                        <groupId>software.amazon.awssdk</groupId>
+                        <artifactId>netty-nio-client</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>software.amazon.awssdk</groupId>
+                        <artifactId>apache-client</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>software.amazon.awssdk</groupId>
+                        <artifactId>apache5-client</artifactId>
+                    </exclusion>
+                </exclusions>
+            </dependency>
+            <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>url-connection-client</artifactId>
+                <version>${awssdk.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

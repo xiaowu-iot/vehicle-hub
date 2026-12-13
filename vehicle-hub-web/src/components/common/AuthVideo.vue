@@ -1,27 +1,32 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { onBeforeUnmount, ref } from 'vue'
-import { fetchBlob } from '@/api/http'
+import { fileObjectUrl } from '@/api/http'
 
 const { t } = useI18n()
 
-/** 需要登录才能下载的视频：点了再带令牌拉成 Blob 播放（附件视频一般几 MB，不预加载） */
+/**
+ * 需要登录才能下载的视频，点了才加载（附件视频一般几 MB，不预加载）：对象存储时直接播预签名地址，
+ * 本地存储时带令牌拉成 Blob 播放。
+ */
 const props = defineProps<{ src: string; name?: string }>()
 const url = ref<string>()
 const loading = ref(false)
+let revoke = false
 
 async function load() {
   loading.value = true
   try {
-    const { blob } = await fetchBlob(props.src)
-    url.value = URL.createObjectURL(blob)
+    const file = await fileObjectUrl(props.src)
+    url.value = file.url
+    revoke = file.revoke
   } finally {
     loading.value = false
   }
 }
 
 onBeforeUnmount(() => {
-  if (url.value) URL.revokeObjectURL(url.value)
+  if (url.value && revoke) URL.revokeObjectURL(url.value)
 })
 </script>
 

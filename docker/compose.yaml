@@ -36,6 +36,15 @@ services:
       SPRING_DATASOURCE_USERNAME: vh
       SPRING_DATASOURCE_PASSWORD: ${VH_DB_PASSWORD:-change-me}
       VH_PUBLIC_HOST: ${VH_PUBLIC_HOST:-127.0.0.1}
+      # 附件、照片、升级包改存对象存储（加 --profile storage 起 MinIO）时打开下面几行，
+      # 桶先在 MinIO 控制台 http://本机:9001 建好。说明见 docs/storage.md
+      # VH_STORAGE_TYPE: s3
+      # VH_STORAGE_S3_PROVIDER: minio
+      # VH_STORAGE_S3_ENDPOINT: http://minio:9000
+      # VH_STORAGE_S3_PUBLIC_ENDPOINT: http://${VH_PUBLIC_HOST:-127.0.0.1}:9000   # 浏览器下载用，容器名 minio 浏览器访问不到
+      # VH_STORAGE_S3_BUCKET: vh-files
+      # VH_STORAGE_S3_ACCESS_KEY: ${VH_MINIO_USER:-vehiclehub}
+      # VH_STORAGE_S3_SECRET_KEY: ${VH_MINIO_PASSWORD:-change-me-please}
     ports:
       - "8086:8086"   # Web
       - "7808:7808"   # JT/T 808

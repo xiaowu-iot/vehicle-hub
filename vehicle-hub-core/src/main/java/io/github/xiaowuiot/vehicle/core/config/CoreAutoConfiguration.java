@@ -11,6 +11,8 @@ import io.github.xiaowuiot.vehicle.core.event.LocalEventBus;
 import io.github.xiaowuiot.vehicle.core.i18n.Messages;
 import io.github.xiaowuiot.vehicle.core.storage.FileStore;
 import io.github.xiaowuiot.vehicle.core.storage.LocalFileStore;
+import io.github.xiaowuiot.vehicle.core.storage.S3FileStore;
+import io.github.xiaowuiot.vehicle.core.storage.S3Provider;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -119,6 +121,27 @@ public class CoreAutoConfiguration {
         var dir = props.getStorage().getLocalDir() != null ? props.getStorage().getLocalDir()
                 : props.getDataDir().resolve("files");
         return new LocalFileStore(dir, ZoneId.of(props.getZone()));
+    }
+
+    /** vh.storage.type=s3：S3 兼容的对象存储（AWS S3、MinIO、阿里云 OSS、腾讯云 COS 等）。 */
+    @Bean(destroyMethod = "close")
+    @ConditionalOnMissingBean(FileStore.class)
+    @ConditionalOnProperty(prefix = "vh.storage", name = "type", havingValue = "s3")
+    FileStore s3FileStore(HubProperties props) {
+        var cfg = props.getStorage().getS3();
+        S3FileStore store = S3FileStore.create(cfg, ZoneId.of(props.getZone()));
+        var log = org.slf4j.LoggerFactory.getLogger(S3FileStore.class);
+        try {
+            store.checkBucket();
+            var resolved = S3Provider.resolve(cfg);
+            log.info("文件存储：对象存储 {}（{}，{}），桶 {}，前缀「{}」", resolved.provider().key(),
+                    resolved.endpoint() == null ? "region " + resolved.region() : resolved.endpoint(),
+                    resolved.pathStyle() ? "路径风格" : "虚拟主机风格", store.bucket(), store.prefix());
+        } catch (RuntimeException e) {
+            log.warn("文件存储：对象存储的桶 {} 现在访问不了（{}），附件和多媒体会保存失败，检查 vh.storage.s3 的地址、密钥和桶名",
+                    store.bucket(), e.getMessage());
+        }
+        return store;
     }
 
     @Bean

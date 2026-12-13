@@ -38,4 +38,14 @@ public interface FileStore {
     default Optional<String> presignedUrl(String key, Duration ttl) {
         return Optional.empty();
     }
+
+    /**
+     * 同上，并指定浏览器打开时的文件名和方式：{@code inline} 为 false 时强制按二进制下载
+     * （终端上报的文件名不可信，能带脚本的类型不能让浏览器直接渲染）。
+     *
+     * @param fileName 下载时显示的文件名，可为空
+     */
+    default Optional<String> presignedUrl(String key, Duration ttl, String fileName, boolean inline) {
+        return presignedUrl(key, ttl);
+    }
 }

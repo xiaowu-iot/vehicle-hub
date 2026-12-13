@@ -166,6 +166,37 @@ function fileNameOf(disposition?: string): string | undefined {
   return plain?.[1]
 }
 
+/** 文件直连地址：对象存储时是预签名地址，本地存储时为空 */
+interface FileLink {
+  url: string | null
+  expiresAt: string | null
+}
+
+/** 本地存储时 /link 总是空，问过一次就记住，之后直接走代理下载 */
+let directLinks: boolean | undefined
+
+/**
+ * 给 <img> / <video> 用的文件地址。附件、多媒体的 `.../content` 先问 `.../link`：
+ * 对象存储时直接用预签名地址（浏览器直连存储，不经过平台，桶也不用开跨域）；
+ * 本地存储或取不到时带令牌拉成 Blob。`revoke` 为 true 时用完要 URL.revokeObjectURL。
+ */
+export async function fileObjectUrl(src: string): Promise<{ url: string; revoke: boolean }> {
+  if (directLinks !== false && /\/content$/.test(src)) {
+    try {
+      const link = await http.get<FileLink>(src.replace(/\/content$/, '/link'), undefined, { silent: true })
+      if (link.url) {
+        directLinks = true
+        return { url: link.url, revoke: false }
+      }
+      directLinks = false
+    } catch {
+      // 老版本后端没有 /link，或者暂时取不到：走代理下载
+    }
+  }
+  const { blob } = await fetchBlob(src)
+  return { url: URL.createObjectURL(blob), revoke: true }
+}
+
 /** 下载并保存为文件 */
 export async function downloadFile(url: string, params?: object, fallbackName = 'download'): Promise<void> {
   try {

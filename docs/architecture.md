@@ -83,7 +83,7 @@ vh:
 | `CommandGateway` | 下发指令并等应答 | 直接调用会话 |
 | `EventBus` | 位置、报警、会话、指令应答等事件分发 | 进程内有界队列（`LocalEventBus`） |
 | `TrackStore` | 轨迹读写 | MySQL / H2 按月分表 |
-| `FileStore` | 附件、照片、升级包 | 本地目录（可换 S3 / MinIO） |
+| `FileStore` | 附件、照片、升级包 | 本地目录；可换 S3 兼容对象存储（`vh.storage.type=s3`，见 [文件存储](storage.md)） |
 
 视频流目前由 media 进程内的 `StreamManager` 统一调度（按需拉流、多人共享一路、宽限期关流）。部署多个媒体节点时，在它前面加一层「哪路流在哪个节点」的登记即可。
 
@@ -95,7 +95,7 @@ vh:
 | 轨迹点 | 量大、只追加、按车和时间查 | 按月分表，JdbcTemplate 攒批写入；`TrackStore` 可换时序库 |
 | 设备影子（最后位置、状态） | 读多、频繁覆盖 | 内存 + 定时落库 |
 | 原始报文 | 排查用 | 每台终端最近若干条在内存，按需开启全量记录 |
-| 附件、照片、录像片段 | 文件 | `FileStore` |
+| 附件、照片、录像片段 | 文件 | `FileStore`：本地目录或 S3 兼容对象存储（AWS S3、MinIO、OSS、COS） |
 
 ## 7. 容量估算
 

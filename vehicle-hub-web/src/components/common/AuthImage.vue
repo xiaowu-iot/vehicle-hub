@@ -1,22 +1,24 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
-import { fetchBlob } from '@/api/http'
+import { fileObjectUrl } from '@/api/http'
 
 /**
- * 需要登录才能下载的图片：带令牌拉成 Blob 再显示（<img> 不能带 Authorization 头）。
- * 卸载或换图时释放 Object URL。
+ * 需要登录才能下载的图片（<img> 不能带 Authorization 头）：对象存储时直接用预签名地址，
+ * 本地存储时带令牌拉成 Blob 再显示。卸载或换图时释放 Object URL。
  */
 const props = defineProps<{ src: string; alt?: string; fit?: 'cover' | 'contain' }>()
 const url = ref<string>()
 const failed = ref(false)
 const previewList = ref<string[]>([])
+let revoke = false
 
 async function load(src: string) {
   release()
   failed.value = false
   try {
-    const { blob } = await fetchBlob(src)
-    url.value = URL.createObjectURL(blob)
+    const file = await fileObjectUrl(src)
+    url.value = file.url
+    revoke = file.revoke
     previewList.value = [url.value]
   } catch {
     failed.value = true
@@ -24,8 +26,9 @@ async function load(src: string) {
 }
 
 function release() {
-  if (url.value) URL.revokeObjectURL(url.value)
+  if (url.value && revoke) URL.revokeObjectURL(url.value)
   url.value = undefined
+  revoke = false
 }
 
 watch(

@@ -5,6 +5,7 @@ import io.github.xiaowuiot.vehicle.core.common.ApiResponse;
 import io.github.xiaowuiot.vehicle.core.common.BizException;
 import io.github.xiaowuiot.vehicle.core.common.PageResult;
 import io.github.xiaowuiot.vehicle.core.config.ConditionalOnHubRole;
+import io.github.xiaowuiot.vehicle.core.config.HubProperties;
 import io.github.xiaowuiot.vehicle.core.config.HubRole;
 import io.github.xiaowuiot.vehicle.core.model.SafetyAlarm;
 import io.github.xiaowuiot.vehicle.core.security.AccessGuard;
@@ -37,10 +38,14 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 终端上来的多媒体、主动安全报警及附件、新能源数据、插拔卡记录。文件下载校验数据权限后走 FileStore
  * （对象存储返回预签名地址重定向，本地存储由这里代理输出）。
+ * <p>
+ * 页面用 {@code /link} 先取直连地址：对象存储时浏览器直接从存储下载，不经过平台、不需要桶开跨域；
+ * 本地存储时地址为空，页面再带令牌走 {@code /content} 代理下载。
  */
 @Tag(name = "终端数据记录")
 @RestController
@@ -57,6 +62,14 @@ public class DeviceDataController {
     private final DataScopeResolver scopes;
     private final AccessGuard guard;
     private final FileStore files;
+    private final HubProperties hub;
+
+    /** 文件直连地址：对象存储时是预签名地址（{@code expiresAt} 后失效），本地存储时 {@code url} 为空 */
+    public record FileLink(String url, Instant expiresAt) {
+    }
+
+    private record StoredFile(String key, String fileName) {
+    }
 
     public record RecordQuery(Long vehicleId, String terminalId, Instant from, Instant to) {
     }
@@ -97,9 +110,20 @@ public class DeviceDataController {
     @PreAuthorize("hasAuthority('monitor:view')")
     @GetMapping("/media-files/{id}/content")
     public ResponseEntity<?> mediaContent(@PathVariable long id) throws IOException {
+        return download(mediaFile(id));
+    }
+
+    @Operation(summary = "多媒体文件直连地址", description = "对象存储时返回预签名地址，本地存储时 url 为空（改用 /content）")
+    @PreAuthorize("hasAuthority('monitor:view')")
+    @GetMapping("/media-files/{id}/link")
+    public ApiResponse<FileLink> mediaLink(@PathVariable long id) {
+        return ApiResponse.ok(link(mediaFile(id)));
+    }
+
+    private StoredFile mediaFile(long id) {
         MediaFile f = media.findById(id).orElseThrow(() -> BizException.notFound(Messages.get("platform.entity.mediaRecord")));
         guard.checkTerminal(f.getTerminalId());
-        return download(f.getFileKey(), "media-" + f.getMediaId() + extension(f.getFileKey()));
+        return new StoredFile(f.getFileKey(), "media-" + f.getMediaId() + extension(f.getFileKey()));
     }
 
     @Operation(summary = "主动安全报警记录", description = "终端上报的原始记录；平台报警与处置见报警接口")
@@ -141,9 +165,20 @@ public class DeviceDataController {
     @PreAuthorize("hasAuthority('alarm:view')")
     @GetMapping("/attachments/{id}/content")
     public ResponseEntity<?> attachmentContent(@PathVariable long id) throws IOException {
+        return download(attachmentFile(id));
+    }
+
+    @Operation(summary = "报警附件直连地址", description = "对象存储时返回预签名地址，本地存储时 url 为空（改用 /content）")
+    @PreAuthorize("hasAuthority('alarm:view')")
+    @GetMapping("/attachments/{id}/link")
+    public ApiResponse<FileLink> attachmentLink(@PathVariable long id) {
+        return ApiResponse.ok(link(attachmentFile(id)));
+    }
+
+    private StoredFile attachmentFile(long id) {
         AttachmentFile f = attachments.findById(id).orElseThrow(() -> BizException.notFound(Messages.get("platform.entity.attachment")));
         guard.checkTerminal(f.getTerminalId());
-        return download(f.getFileKey(), f.getFileName());
+        return new StoredFile(f.getFileKey(), f.getFileName());
     }
 
     @Operation(summary = "新能源 / 排放数据", description = "GB/T 32960、HJ 1239 数据包，data 为按信息类型解析后的 JSON")
@@ -178,13 +213,31 @@ public class DeviceDataController {
         return Sort.by(Sort.Direction.DESC, "occurredAt");
     }
 
-    private ResponseEntity<?> download(String key, String fileName) throws IOException {
-        var presigned = files.presignedUrl(key, Duration.ofMinutes(10));
+    /** 对象存储：预签名地址；本地存储：url 为空 */
+    private FileLink link(StoredFile f) {
+        Duration ttl = hub.getStorage().getPresignTtl();
+        return presign(f, ttl).map(url -> new FileLink(url, Instant.now().plus(ttl)))
+                .orElseGet(() -> new FileLink(null, null));
+    }
+
+    private Optional<String> presign(StoredFile f, Duration ttl) {
+        return files.presignedUrl(f.key(), ttl, f.fileName(), inlineSafe(mediaType(f.fileName())));
+    }
+
+    private static MediaType mediaType(String fileName) {
+        return fileName == null ? MediaType.APPLICATION_OCTET_STREAM
+                : MediaTypeFactory.getMediaType(fileName).orElse(MediaType.APPLICATION_OCTET_STREAM);
+    }
+
+    private ResponseEntity<?> download(StoredFile f) throws IOException {
+        var presigned = presign(f, hub.getStorage().getPresignTtl());
         if (presigned.isPresent()) {
             return ResponseEntity.status(302).location(URI.create(presigned.get())).build();
         }
+        String key = f.key();
+        String fileName = f.fileName();
         InputStream in = files.open(key).orElseThrow(() -> new BizException(PlatformError.FILE_MISSING));
-        MediaType guessed = MediaTypeFactory.getMediaType(fileName).orElse(MediaType.APPLICATION_OCTET_STREAM);
+        MediaType guessed = mediaType(fileName);
         boolean inline = inlineSafe(guessed);
         var disposition = inline ? ContentDisposition.inline() : ContentDisposition.attachment();
         var builder = ResponseEntity.ok().contentType(inline ? guessed : MediaType.APPLICATION_OCTET_STREAM)

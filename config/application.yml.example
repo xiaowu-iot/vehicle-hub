@@ -11,6 +11,58 @@ vh:
   public-host: 127.0.0.1
   zone: Asia/Shanghai
 
+  # 附件、照片、升级包的存储。默认本地目录 {data-dir}/files，不用配。换 S3 兼容对象存储时，打开下面一种服务商的写法，
+  # 详细说明见 docs/storage.md。密钥只填在服务器上，别提交到代码仓库（也可以用环境变量 VH_STORAGE_S3_SECRET_KEY 传）
+  #
+  # AWS S3（endpoint 按 region 推，虚拟主机风格）：
+  # storage:
+  #   type: s3
+  #   s3:
+  #     provider: aws
+  #     region: ap-east-1
+  #     bucket: <桶名>
+  #     access-key: <访问密钥 ID>
+  #     secret-key: <访问密钥>
+  #
+  # MinIO（endpoint 必填，路径风格）：
+  # storage:
+  #   type: s3
+  #   s3:
+  #     provider: minio
+  #     endpoint: http://127.0.0.1:9000
+  #     bucket: vh-files
+  #     access-key: <访问密钥 ID>
+  #     secret-key: <访问密钥>
+  #
+  # 阿里云 OSS（endpoint 默认 https://oss-{region}.aliyuncs.com，只支持虚拟主机风格）：
+  # storage:
+  #   type: s3
+  #   s3:
+  #     provider: aliyun
+  #     region: cn-shenzhen
+  #     bucket: <桶名>
+  #     access-key: <AccessKey ID>
+  #     secret-key: <AccessKey Secret>
+  #     # 同地域走内网上传时：
+  #     # endpoint: https://oss-cn-shenzhen-internal.aliyuncs.com
+  #     # public-endpoint: https://oss-cn-shenzhen.aliyuncs.com
+  #
+  # 腾讯云 COS（endpoint 默认 https://cos.{region}.myqcloud.com，只支持虚拟主机风格；桶名带 APPID）：
+  # storage:
+  #   type: s3
+  #   s3:
+  #     provider: tencent
+  #     region: ap-guangzhou
+  #     bucket: <桶名-APPID>
+  #     access-key: <SecretId>
+  #     secret-key: <SecretKey>
+  #
+  # 四家通用的可选项：
+  #   presign-ttl: 10m              # （和 s3 同级）浏览器下载地址的有效期，最长 7d
+  #   s3.prefix: vehicle-hub        # 对象键前缀，多个系统共用一个桶时用
+  #   s3.public-endpoint:           # 平台走内网 / 容器地址访问存储时，填浏览器能打开的地址
+  #   s3.path-style:                # 不填按服务商：minio 开，其余关
+
   access:
     jt808:
       port: 7808

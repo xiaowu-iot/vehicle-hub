@@ -1,9 +1,11 @@
 package io.github.xiaowuiot.vehicle.core.config;
 
+import io.github.xiaowuiot.vehicle.core.storage.S3Provider;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -42,9 +44,48 @@ public class HubProperties {
 
     @Data
     public static class Storage {
-        /** local 或 s3 */
+        /** local（本地目录，默认）或 s3（S3 兼容的对象存储：AWS S3、MinIO、阿里云 OSS、腾讯云 COS 等） */
         private String type = "local";
         /** 本地存储目录，默认 {dataDir}/files */
         private Path localDir;
+        /** 下载链接的有效期：对象存储时浏览器拿到的是预签名地址，过期后要重新获取 */
+        private Duration presignTtl = Duration.ofMinutes(10);
+        private S3 s3 = new S3();
+    }
+
+    @Data
+    public static class S3 {
+        /**
+         * 服务商：aws / minio / aliyun / tencent / custom（其他 S3 兼容服务）。按它补 endpoint 和访问风格的默认值，
+         * 一般只要再填 region、bucket 和密钥
+         */
+        private S3Provider provider = S3Provider.CUSTOM;
+        /**
+         * 服务地址，填了就以它为准。不填时：aws 按 region 推，aliyun 用 https://oss-{region}.aliyuncs.com，
+         * tencent 用 https://cos.{region}.myqcloud.com；minio、custom 必填，如 http://127.0.0.1:9000
+         */
+        private String endpoint;
+        /**
+         * 浏览器下载用的地址，生成预签名地址时用它，空表示和 endpoint 一样。平台走内网 / 容器内地址访问存储时填
+         * （如 endpoint 是 http://minio:9000、OSS 内网地址，这里填浏览器能打开的公网地址）
+         */
+        private String publicEndpoint;
+        /**
+         * 区域。aws 填桶所在区域（默认 us-east-1）；minio、custom 一般不用填；aliyun 必填如 cn-shenzhen
+         * （写成 oss-cn-shenzhen 也行）；tencent 必填如 ap-guangzhou
+         */
+        private String region;
+        /** 桶名，必填 */
+        private String bucket;
+        /** 访问密钥。不填时按 AWS 默认方式取（环境变量 AWS_ACCESS_KEY_ID 等、实例角色） */
+        private String accessKey;
+        private String secretKey;
+        /**
+         * 路径风格访问（endpoint/bucket/key），不填按服务商：minio 开，aws、aliyun、tencent、custom 关
+         * （OSS、COS 只支持虚拟主机风格 bucket.endpoint/key）
+         */
+        private Boolean pathStyle;
+        /** 对象键统一前缀，如 vehicle-hub，多个系统共用一个桶时用来区分；空表示放在桶根下 */
+        private String prefix = "";
     }
 }

@@ -73,12 +73,14 @@ java -jar vehicle-hub-server/target/vehicle-hub.jar
 - 级联到上级国标平台（把车辆的 1078 视频以 28181 给公安、城管、应急等平台）：后台「平台互联 → 国标级联」填上级给的编码和密码，本地端口 `5061`（UDP），同样需要 ZLMediaKit，见 [国标接入](docs/gb28181.md) 第 9 节。
 - 手边没有终端：用配套的车辆设备模拟器 [Wusim](#配套工具) 批量模拟 808 终端和 32960 新能源车连上来。
 - 默认使用内置 H2，数据在 `./data`。生产环境改用 MySQL 8，参考 [config/application.yml.example](config/application.yml.example)。
+- 附件、照片、升级包默认存在本地目录 `./data/files`。文件多或者多机部署时可以换成对象存储：`vh.storage.s3.provider` 选 `aws` / `minio` / `aliyun` / `tencent`，一般只要再填 region、桶名和密钥（MinIO 再填地址）；其他 S3 兼容服务用 `custom`。四家的写法和注意事项（OSS、COS 只支持虚拟主机风格，MinIO 用路径风格）见 [文件存储](docs/storage.md)。
 
 ### Docker
 
 ```bash
 docker compose -f docker/compose.yaml up -d                   # 平台 + MySQL
 docker compose -f docker/compose.yaml --profile media up -d   # 再加 ZLMediaKit（视频转发、国标设备点播）
+docker compose -f docker/compose.yaml --profile storage up -d # 再加 MinIO（对象存储，配置见 docs/storage.md）
 ```
 
 ## 功能一览
@@ -138,6 +140,7 @@ docker compose -f docker/compose.yaml --profile media up -d   # 再加 ZLMediaKi
 | [数据推送](vehicle-hub-integration/docs/push.md) | 报文格式、报文模板、签名校验 |
 | [视频转发](vehicle-hub-media/docs/forwarding.md) | 经 ZLMediaKit 给第三方 FLV / WS-FLV / HLS（m3u8）/ fMP4（mp4）/ TS / RTSP / RTMP / WebRTC |
 | [国标接入](docs/gb28181.md) | GB/T 28181 设备接入、点播、云台、绑定车辆、级联到上级国标平台、端口和 ZLMediaKit 配置 |
+| [文件存储](docs/storage.md) | 本地目录或 S3 兼容对象存储（AWS S3、MinIO、OSS、COS）的配置、下载方式、从本地迁移 |
 | [MCP](vehicle-hub-ai/docs/mcp.md) | 让 Claude 等 Agent 直接使用平台 |
 | [前端开发](vehicle-hub-web/README.md) | 前端工程、多语言约定 |
 

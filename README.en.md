@@ -73,12 +73,14 @@ java -jar vehicle-hub-server/target/vehicle-hub.jar
 - Cascading to a superior GB/T 28181 platform (sending vehicle JT/T 1078 video to public security, city management or emergency platforms): fill in the IDs and password from the superior under Integrations → GB/T 28181 cascading; the local port is `5061` (UDP); ZLMediaKit is needed as well, see section 9 of [GB/T 28181 access](docs/en/gb28181.md).
 - No terminals at hand? Use the companion simulator [Wusim](#companion-tools) to bring JT/T 808 terminals and GB/T 32960 EVs online in bulk.
 - Embedded H2 is used by default with data in `./data`. For production use MySQL 8, see [config/application.yml.example](config/application.yml.example).
+- Attachments, photos and upgrade packages are kept in the local directory `./data/files` by default. With many files or a multi-node deployment you can switch to object storage: set `vh.storage.s3.provider` to `aws` / `minio` / `aliyun` / `tencent` and usually just add the region, bucket and keys (plus the URL for MinIO); use `custom` for other S3-compatible services. Examples and notes for all four (OSS and COS only support virtual-hosted style, MinIO uses path-style) are in [File storage](docs/en/storage.md).
 
 ### Docker
 
 ```bash
 docker compose -f docker/compose.yaml up -d                   # platform + MySQL
 docker compose -f docker/compose.yaml --profile media up -d   # plus ZLMediaKit (video forwarding, GB/T 28181 live view)
+docker compose -f docker/compose.yaml --profile storage up -d # plus MinIO (object storage, see docs/en/storage.md)
 ```
 
 ## Features
@@ -138,6 +140,7 @@ APIs may change before 1.0; check the release notes before upgrading.
 | [Data push](vehicle-hub-integration/docs/push.en.md) | Message format, message templates, signature verification |
 | [Video forwarding](vehicle-hub-media/docs/forwarding.md) | FLV / WS-FLV / HLS (m3u8) / fMP4 (mp4) / TS / RTSP / RTMP / WebRTC for third parties via ZLMediaKit |
 | [GB/T 28181 access](docs/en/gb28181.md) | GB/T 28181 devices, live view, PTZ, vehicle binding, cascading to a superior GB/T 28181 platform, ports and ZLMediaKit setup |
+| [File storage](docs/en/storage.md) | Local directory or S3-compatible object storage (AWS S3, MinIO, OSS, COS): settings, downloads, migrating from local |
 | [MCP](vehicle-hub-ai/docs/mcp.en.md) | Let Claude and other agents use the platform directly |
 | [Web UI](vehicle-hub-web/README.en.md) | Frontend project and i18n conventions |
 

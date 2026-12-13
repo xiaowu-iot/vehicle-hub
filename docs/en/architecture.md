@@ -83,7 +83,7 @@ Everything that has to work across processes is abstracted behind an interface. 
 | `CommandGateway` | Send a command and wait for the reply | Direct call to the session |
 | `EventBus` | Distributes events: locations, alarms, sessions, command replies | In-process bounded queue (`LocalEventBus`) |
 | `TrackStore` | Track read/write | MySQL / H2, one table per month |
-| `FileStore` | Attachments, photos, upgrade packages | Local directory (can be replaced with S3 / MinIO) |
+| `FileStore` | Attachments, photos, upgrade packages | Local directory; can be switched to S3-compatible object storage (`vh.storage.type=s3`, see [File storage](storage.md)) |
 
 Video streams are currently scheduled by `StreamManager` inside the media process (on-demand pulling, one stream shared by many viewers, close after a grace period). To run several media nodes, add a layer in front of it that records which stream lives on which node.
 
@@ -95,7 +95,7 @@ Video streams are currently scheduled by `StreamManager` inside the media proces
 | Track points | High volume, append-only, queried by vehicle and time | One table per month, batched writes via JdbcTemplate; `TrackStore` can be swapped for a time-series database |
 | Device shadow (last position, status) | Read-heavy, frequently overwritten | Memory + periodic persistence |
 | Raw messages | For troubleshooting | The most recent few per terminal kept in memory; full recording can be enabled on demand |
-| Attachments, photos, recording clips | Files | `FileStore` |
+| Attachments, photos, recording clips | Files | `FileStore`: local directory or S3-compatible object storage (AWS S3, MinIO, OSS, COS) |
 
 ## 7. Capacity Estimate
 
