@@ -109,6 +109,24 @@ class RealtimeHubTest {
     }
 
     @Test
+    void reissuedEnergyDataIsNotPushedLive() {
+        List<String> inbox = new CopyOnWriteArrayList<>();
+        RealtimeClient client = connect("e", 1L, true, inbox);
+        // 排放数据要单独订阅
+        client.filter(new RealtimeClient.Filter(Set.of(), Set.of(), Set.of(EventType.ENERGY), CoordinateSystem.WGS84));
+        DeviceRef car = device("LDEMA000900000001", 3, ORG_A);
+        Instant now = Instant.now();
+        hub.onEvent(new HubEvent.EnergyReported(car, Protocol.HJ1239, car.terminalId(), HubEvent.EnergyReported.REISSUE,
+                java.util.Map.of("flow", 1), now.minusSeconds(3600), now));
+        hub.onEvent(new HubEvent.EnergyReported(car, Protocol.HJ1239, car.terminalId(), 0x02,
+                java.util.Map.of("flow", 2), now, now));
+
+        await().atMost(Duration.ofSeconds(3)).until(() -> messages(inbox, EventType.ENERGY.code()).size() == 1);
+        // 只推实时的那条，补发的不推
+        assertThat(messages(inbox, EventType.ENERGY.code()).getFirst().toString()).contains("\"flow\":2");
+    }
+
+    @Test
     void subscriptionFilterAndCoordinateConversion() {
         List<String> inbox = new CopyOnWriteArrayList<>();
         RealtimeClient client = connect("c", ORG_A, false, inbox);

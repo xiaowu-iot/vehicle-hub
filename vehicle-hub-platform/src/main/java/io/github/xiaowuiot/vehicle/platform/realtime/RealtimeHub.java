@@ -110,6 +110,9 @@ public class RealtimeHub implements SmartLifecycle {
             case HubEvent.LocationReported l -> {
                 // 盲区补传的旧点不实时推送
             }
+            case HubEvent.EnergyReported e when e.reissue() -> {
+                // 补发的排放数据是历史数据，和补传位置一样不实时推送（入库、数据推送照常）
+            }
             default -> broadcast(event);
         }
     }
