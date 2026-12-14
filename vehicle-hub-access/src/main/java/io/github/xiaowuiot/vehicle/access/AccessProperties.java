@@ -23,7 +23,8 @@ public class AccessProperties {
 
     private Energy hj1239 = new Energy(7815);
 
-    private Energy hj1322 = new Energy(7816);
+    /** HJ 1322 没有心跳，标准只要求实时信息至少每 10 分钟一次，空闲超时要比 10 分钟长。 */
+    private Energy hj1322 = new Energy(7816, 900);
 
     private Gb28181 gb28181 = new Gb28181();
 
@@ -109,7 +110,11 @@ public class AccessProperties {
         }
 
         public Energy(int port) {
-            super(port, 300);
+            this(port, 300);
+        }
+
+        public Energy(int port, int idleSeconds) {
+            super(port, idleSeconds);
         }
     }
 
