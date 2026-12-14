@@ -78,6 +78,10 @@ vh:
     hj1239:
       enabled: true
       port: 7815
+    # HJ 1322 非道路移动机械（识别码是机械环保代码 MEIN）。原文要求至少每 10 分钟传一次，空闲超时默认 900 秒
+    hj1322:
+      enabled: true
+      port: 7816
     # GB/T 28181（车载云台、球机、NVR）。后台「系统管理 → 国标接入」里改过的以页面为准
     gb28181:
       enabled: true

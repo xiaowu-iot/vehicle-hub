@@ -47,14 +47,15 @@ public enum EnergyDialect {
                     "otherFaults", r.otherFaults));
             m.put("cellVoltages", r.cellVoltages);
             m.put("probeTemps", r.probeTemps);
-            Fix fix = r.located && !(r.lng == 0 && r.lat == 0) ? new Fix(r.lng, r.lat, r.speed, r.mileage) : null;
+            // GB/T 32960 整包只有一个数据采集时间
+            Fix fix = r.located && validFix(r.lng, r.lat) ? new Fix(r.lng, r.lat, r.speed, r.mileage, r.time) : null;
             return new Realtime(r.time, Values.immutableMap(m), fix);
         }
     },
 
     /**
      * HJ 1239 重型车：GB 17691 帧头（没有应答标志，只回校时），每条信息带自己的采集时间，末尾带签名。
-     * 位置和累计里程在 DPF/SCR 或 TWC 数据流里。无效值（0xFF / 0xFFFF）不放进数据。
+     * 位置和累计里程在 DPF/SCR 或 TWC 数据流里，轨迹点时间用这条数据流的采集时间。无效值（0xFF / 0xFFFF）不放进数据。
      */
     HJ1239(AccessProtocol.HJ1239, Gb32960Server.Dialect.HJ1239, "HJ 1239 接入服务",
             Hj1239.LOGIN, Hj1239.REALTIME, Hj1239.REISSUE, Hj1239.LOGOUT, -1, Hj1239.TIME_SYNC) {
@@ -73,7 +74,8 @@ public enum EnergyDialect {
             if (o != null) {
                 m.put("obd", ordered("time", o.time, "protocol", o.protocol, "mil", o.mil,
                         "diagSupport", o.diagSupport, "readiness", o.readiness, "vin", o.vin, "calId", o.calId,
-                        "cvn", o.cvn, "iupr", o.iupr, "faultCodes", o.faultCodes));
+                        "cvn", o.cvn, "iupr", o.iupr, "faultCountInvalid", o.faultCountInvalid ? true : null,
+                        "faultCodes", o.faultCodes));
             }
             Hj1239.Stream s = r.stream;
             if (s != null) {
@@ -106,12 +108,18 @@ public enum EnergyDialect {
                 m.put("position", location(loc));
             }
             m.put("signed", r.signR != null);
+            putUnparsed(m, r.unparsed, r.stopType);
             Fix fix = null;
-            if (loc != null && loc.located && loc.lng != null && loc.lat != null && !(loc.lng == 0 && loc.lat == 0)) {
-                Double speed = s != null && s.speed != null ? s.speed : w != null ? w.speed : null;
-                fix = new Fix(loc.lng, loc.lat, speed == null ? 0 : speed, loc.mileage);
+            if (loc != null && loc.located && loc.lng != null && loc.lat != null && validFix(loc.lng, loc.lat)) {
+                // 位置在哪条数据流里，就用那条的车速和采集时间
+                boolean fromStream = s != null && s.location == loc;
+                Double speed = fromStream ? s.speed : w != null ? w.speed : null;
+                LocalDateTime at = fromStream ? s.time : w != null ? w.time : null;
+                fix = new Fix(loc.lng, loc.lat, speed == null ? 0 : speed, loc.mileage, at != null ? at : r.time);
             }
-            return new Realtime(r.time, Values.immutableMap(m), fix);
+            return new Realtime(latest(r.time, o == null ? null : o.time, s == null ? null : s.time,
+                    w == null ? null : w.time, h == null ? null : h.time, sp == null ? null : sp.time),
+                    Values.immutableMap(m), fix);
         }
 
         @Override
@@ -124,7 +132,7 @@ public enum EnergyDialect {
             if (command == Hj1239.ACTIVATION) {
                 Hj1239.Activation a = Hj1239.Activation.decode(data);
                 return new Other(a.time, Values.immutableMap(ordered("event", "activation", "time", a.time,
-                        "chipId", a.chipId, "vin", a.vin, "signed", a.signR != null)));
+                        "chipId", a.chipId, "publicKey", a.publicKey, "vin", a.vin, "signed", a.signR != null)));
             }
             return null;
         }
@@ -136,7 +144,8 @@ public enum EnergyDialect {
 
     /**
      * HJ 1322 非道路移动机械：GB 17691 帧头（没有应答标志，只回校时），识别码是机械环保代码 MEIN；
-     * 位置在实时信息的定位信息里，没有累计里程。无效值（0xFF / 0xFFFF）不放进数据。
+     * 位置在实时信息的定位信息里（没有单独的采集时间，轨迹点时间用数据发送时间），没有累计里程。
+     * 无效值（0xFF / 0xFFFF）不放进数据。
      */
     HJ1322(AccessProtocol.HJ1322, Gb32960Server.Dialect.HJ1322, "HJ 1322 接入服务",
             Hj1322.LOGIN, Hj1322.REALTIME, Hj1322.REISSUE, Hj1322.LOGOUT, -1, Hj1322.TIME_SYNC) {
@@ -156,7 +165,7 @@ public enum EnergyDialect {
             }
             if (r.diag != null) {
                 m.put("diag", ordered("time", r.diag.time, "protocol", r.diag.protocol, "lamp", r.diag.lamp,
-                        "faultCodes", r.diag.faultCodes));
+                        "faultCountInvalid", r.diag.faultCountInvalid ? true : null, "faultCodes", r.diag.faultCodes));
             }
             Hj1322.Stream s = r.stream;
             if (s != null) {
@@ -183,13 +192,15 @@ public enum EnergyDialect {
                         "validRatio", st.validRatio));
             }
             m.put("signed", r.signR != null);
+            putUnparsed(m, r.unparsed, r.stopType);
             Hj1322.Position p = r.position;
             Fix fix = null;
-            if (p != null && p.located && p.lng != null && p.lat != null && !(p.lng == 0 && p.lat == 0)) {
+            if (p != null && p.located && p.lng != null && p.lat != null && validFix(p.lng, p.lat)) {
                 Double speed = s != null && s.speed != null ? s.speed : w != null ? w.speed : null;
-                fix = new Fix(p.lng, p.lat, speed == null ? 0 : speed, null);
+                fix = new Fix(p.lng, p.lat, speed == null ? 0 : speed, null, r.time);
             }
-            return new Realtime(r.time, Values.immutableMap(m), fix);
+            return new Realtime(latest(r.time, r.diag == null ? null : r.diag.time, s == null ? null : s.time,
+                    w == null ? null : w.time, st == null ? null : st.time), Values.immutableMap(m), fix);
         }
 
         @Override
@@ -202,8 +213,8 @@ public enum EnergyDialect {
             if (command == Hj1322.ACTIVATION) {
                 Hj1322.Activation a = Hj1322.Activation.decode(data);
                 return new Other(a.time, Values.immutableMap(ordered("event", "activation", "time", a.time,
-                        "positioningTerminal", a.positioningTerminal, "chipId", a.chipId, "mein", a.mein,
-                        "signed", a.signR != null)));
+                        "positioningTerminal", a.positioningTerminal, "chipId", a.chipId, "publicKey", a.publicKey,
+                        "mein", a.mein, "signed", a.signR != null)));
             }
             return null;
         }
@@ -297,6 +308,32 @@ public enum EnergyDialect {
         return Values.immutableMap(ordered("time", l.time, "serial", data.length >= LOGOUT_WITH_SERIAL ? l.serial : null));
     }
 
+    /** 经纬度在范围内，且不是 0,0（终端没定位时常发 0） */
+    static boolean validFix(double lng, double lat) {
+        return Math.abs(lng) <= 180 && Math.abs(lat) <= 90 && !(lng == 0 && lat == 0);
+    }
+
+    /** 实时信息的采集时间：各信息体采集时间里最新的，都没有时用发送时间 */
+    static LocalDateTime latest(LocalDateTime sendTime, LocalDateTime... itemTimes) {
+        LocalDateTime best = null;
+        for (LocalDateTime t : itemTimes) {
+            if (t != null && (best == null || t.isAfter(best))) {
+                best = t;
+            }
+        }
+        return best != null ? best : sendTime;
+    }
+
+    /** 没解析完的数据（自定义信息类型及之后）：记下字节数和停在哪个信息类型，排查时用 */
+    private static void putUnparsed(Map<String, Object> m, int unparsed, int stopType) {
+        if (unparsed > 0) {
+            m.put("unparsed", unparsed);
+            if (stopType >= 0) {
+                m.put("unparsedType", stopType);
+            }
+        }
+    }
+
     private static Map<String, Object> ordered(Object... kv) {
         Map<String, Object> m = LinkedHashMap.newLinkedHashMap(kv.length / 2);
         for (int i = 0; i + 1 < kv.length; i += 2) {
@@ -308,7 +345,8 @@ public enum EnergyDialect {
     enum Command {LOGIN, REALTIME, REISSUE, LOGOUT, HEARTBEAT, TIME_SYNC, OTHER}
 
     /**
-     * @param collectedAt 数据采集时间（北京时间，标准里没有时区）
+     * @param collectedAt 数据采集时间（北京时间，标准里没有时区）：GB/T 32960 是整包的采集时间，
+     *                    HJ 1239 / HJ 1322 是各信息体采集时间里最新的，没有信息体时是数据发送时间
      * @param fix         有效定位，没有为空
      */
     record Realtime(LocalDateTime collectedAt, Map<String, Object> data, Fix fix) {
@@ -316,8 +354,9 @@ public enum EnergyDialect {
 
     /**
      * @param mileage 终端里程，km，没有为空（HJ 1322 不带里程）
+     * @param time    这个位置的采集时间（HJ 1239 是位置所在数据流的采集时间，HJ 1322 是数据发送时间）
      */
-    record Fix(double lng, double lat, double speed, Double mileage) {
+    record Fix(double lng, double lat, double speed, Double mileage, LocalDateTime time) {
     }
 
     /**

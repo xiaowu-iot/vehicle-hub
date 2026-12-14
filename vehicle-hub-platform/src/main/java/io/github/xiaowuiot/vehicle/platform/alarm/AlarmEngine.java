@@ -40,9 +40,6 @@ import java.util.concurrent.TimeUnit;
 @ConditionalOnHubRole(HubRole.PLATFORM)
 public class AlarmEngine implements SmartLifecycle {
 
-    /** 32960 / HJ 1239 的补发数据命令字，补发的报警不参与实时判断 */
-    private static final int ENERGY_REISSUE = 0x03;
-
     private final EventBus bus;
     private final RuleBook ruleBook;
     private final CachedDeviceDirectory directory;
@@ -120,7 +117,7 @@ public class AlarmEngine implements SmartLifecycle {
             case HubEvent.LocationReported e when !e.replay() ->
                     processor.onLocation(ref, e.position(), e.occurredAt());
             case HubEvent.SafetyAlarmReported e -> processor.onSafetyAlarm(ref, e.alarm(), e.position(), e.occurredAt());
-            case HubEvent.EnergyReported e when e.command() != ENERGY_REISSUE ->
+            case HubEvent.EnergyReported e when !e.reissue() ->
                     processor.onEnergy(ref, e.data(), e.collectedAt() != null ? e.collectedAt() : e.occurredAt());
             case HubEvent.DeviceDisconnected e -> processor.onOffline(ref, e.occurredAt());
             case HubEvent.DeviceConnected e -> processor.onOnline(ref, e.occurredAt());

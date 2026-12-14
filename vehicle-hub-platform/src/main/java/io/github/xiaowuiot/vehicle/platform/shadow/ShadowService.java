@@ -142,7 +142,8 @@ public class ShadowService implements SmartLifecycle {
                 update(ref, s -> s.withSensors(values, now));
             }
             case HubEvent.DriverReported e -> update(ref, s -> s.withDriver(e.driver(), now));
-            case HubEvent.EnergyReported e -> update(ref, s -> s.withEnergy(e.data(), now));
+            // 补发的是历史数据，不能盖掉最新状态（和补传位置一样只记活跃时间）
+            case HubEvent.EnergyReported e -> update(ref, s -> e.reissue() ? s.touch(now) : s.withEnergy(e.data(), now));
             default -> {
                 // 其余事件不影响影子
             }

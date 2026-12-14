@@ -136,15 +136,24 @@ public sealed interface HubEvent {
     }
 
     /**
-     * GB/T 32960 / HJ 1239 数据。
+     * GB/T 32960 / HJ 1239 / HJ 1322 数据。
      *
-     * @param command 命令单元：0x01 登入 0x02 实时 0x03 补发 0x04 登出 ……
-     * @param data    按信息类型解析后的数据（整车、电机、极值、报警、OBD、数据流……）
+     * @param command     命令单元：0x01 登入 0x02 实时 0x03 补发 0x04 登出 ……
+     * @param data        按信息类型解析后的数据（整车、电机、极值、报警、OBD、数据流……）
+     * @param collectedAt 数据采集时间（HJ 1239 / HJ 1322 取各信息体里最新的采集时间）
      */
     record EnergyReported(DeviceRef device, Protocol protocol, String vin, int command, Map<String, Object> data,
                           Instant collectedAt, Instant occurredAt) implements DeviceEvent {
+        /** 补发 / 补传信息的命令单元，三个标准都是 0x03 */
+        public static final int REISSUE = 0x03;
+
         public EnergyReported {
             data = data == null ? Map.of() : Map.copyOf(data);
+        }
+
+        /** 补发的历史数据：不更新最新状态、不参与实时报警 */
+        public boolean reissue() {
+            return command == REISSUE;
         }
 
         public EventType type() {

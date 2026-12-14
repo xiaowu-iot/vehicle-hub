@@ -122,12 +122,14 @@ public class EnergyUplinkHandler implements Gb32960Listener {
         Instant collectedAt = r.collectedAt() == null ? now : r.collectedAt().atZone(zone).toInstant();
         publish(device, frame, r.data(), collectedAt, now);
         if (publishLocation && r.fix() != null) {
+            // 轨迹点时间用这个位置自己的采集时间（HJ 1239 是位置所在数据流的采集时间），不是发送时间
+            Instant gpsTime = r.fix().time() == null ? collectedAt : r.fix().time().atZone(zone).toInstant();
             Position position = Position.builder()
                     .lng(r.fix().lng())
                     .lat(r.fix().lat())
                     .speed(r.fix().speed())
                     .mileage(r.fix().mileage())
-                    .gpsTime(collectedAt)
+                    .gpsTime(gpsTime)
                     // 状态位 bit1：已定位
                     .statusFlags(0b10)
                     .build();

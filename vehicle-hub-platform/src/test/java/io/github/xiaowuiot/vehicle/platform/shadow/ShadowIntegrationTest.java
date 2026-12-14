@@ -76,9 +76,15 @@ class ShadowIntegrationTest extends IntegrationTestSupport {
                 "20301231", null), now));
         bus.publish(new HubEvent.SafetyAlarmReported(ref, new SafetyAlarm(SafetyAlarm.Category.DSM, 0x01, "疲劳驾驶", 2, 1,
                 7, "AABBCC", 3, "SU", now, Map.of("fatigue", 8)), null, now));
+        // 排放数据：实时的进最新状态，补发的历史数据不能盖掉它
+        bus.publish(new HubEvent.EnergyReported(ref, Protocol.HJ1239, "LSVAU2180N2123456", 0x02,
+                Map.of("stream", Map.of("urea", 60.0)), now, now));
+        bus.publish(new HubEvent.EnergyReported(ref, Protocol.HJ1239, "LSVAU2180N2123456", HubEvent.EnergyReported.REISSUE,
+                Map.of("stream", Map.of("urea", 15.0)), now.minusSeconds(3600), now));
 
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
             DeviceShadow shadow = shadows.get(terminalId).orElseThrow();
+            assertThat(shadow.energy()).containsEntry("stream", Map.of("urea", 60.0));
             assertThat(shadow.online()).isTrue();
             assertThat(shadow.remoteAddress()).isEqualTo("10.0.0.8:40000");
             assertThat(shadow.position().lng()).isEqualTo(120.15);
