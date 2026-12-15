@@ -53,7 +53,7 @@ public class TrackWriter implements SmartLifecycle {
         List<TrackPoint> points = new ArrayList<>(events.size());
         for (HubEvent e : events) {
             if (e instanceof HubEvent.LocationReported l) {
-                TrackPoint p = toPoint(l);
+                TrackPoint p = toPoint(l, props.getTrack().isStoreExtras());
                 if (p != null) {
                     points.add(p);
                 }
@@ -78,15 +78,25 @@ public class TrackWriter implements SmartLifecycle {
         }
     }
 
-    /** 没绑车的终端、没有定位时间或坐标为 0 的点不入库。 */
     static TrackPoint toPoint(HubEvent.LocationReported l) {
+        return toPoint(l, true);
+    }
+
+    /**
+     * 没绑车的终端、没有定位时间或坐标为 0 的点不入库。
+     *
+     * @param withExtras 是否带上附加信息（油量、信号、卫星数、其余附加信息）
+     */
+    static TrackPoint toPoint(HubEvent.LocationReported l, boolean withExtras) {
         Position p = l.position();
         Long vehicleId = l.device().vehicleId();
         if (vehicleId == null || p.gpsTime() == null || (p.lng() == 0 && p.lat() == 0)) {
             return null;
         }
         return new TrackPoint(vehicleId, l.device().terminalId(), p.gpsTime(), l.occurredAt(), p.lng(), p.lat(),
-                p.altitude(), p.speed(), p.direction(), p.mileage(), p.alarmFlags(), p.statusFlags(), l.replay());
+                p.altitude(), p.speed(), p.direction(), p.mileage(), p.alarmFlags(), p.statusFlags(), l.replay(),
+                withExtras ? new PointExtras(p.fuel(), p.recorderSpeed(), p.signal(), p.satellites(), p.extras())
+                        : PointExtras.NONE);
     }
 
     public long written() {

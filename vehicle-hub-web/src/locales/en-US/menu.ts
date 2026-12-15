@@ -27,6 +27,7 @@ export default {
   registrations: 'Registration review',
   sensorTemplates: 'Sensor templates',
   sessions: 'Online connections',
+  historyData: 'History data',
   mediaFiles: 'Media files',
   energyRecords: 'NEV / emissions',
   driverEvents: 'Card insert / remove records',

@@ -120,6 +120,9 @@ vh:
       policy: AUTO
     track:
       retention-months: 12
+      # 轨迹点同时存位置附加信息（油量、信号、卫星数和其余附加信息），历史数据页能查；不需要的可以关掉，轨迹表会小一些。
+      # 升级后第一次写入以前建的月表时会给它补上这几列（都是可空列，MySQL 8 秒级完成）
+      store-extras: true
     # web:
     #   # 前后端分开部署时填前端地址（默认只放行开发用的 http://localhost:5173）
     #   cors-allowed-origins: [https://fleet.example.com]

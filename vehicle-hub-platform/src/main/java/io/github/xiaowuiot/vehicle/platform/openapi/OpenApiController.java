@@ -161,6 +161,17 @@ public class OpenApiController {
         return ApiResponse.ok(tracks.query(id, from, to, simplify, true, coord));
     }
 
+    @Operation(summary = "历史数据", description = "每个定位点的全部字段：轨迹字段和附加信息（油量、记录仪速度、信号、卫星数、"
+            + "其余附加信息），不过滤漂移、不抽稀；时间为 ISO-8601，一次最多 31 天")
+    @GetMapping("/vehicles/{id}/history")
+    public ApiResponse<TrackService.HistoryResult> history(
+            @PathVariable long id,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+            @RequestParam(required = false) CoordinateSystem coord) {
+        return ApiResponse.ok(tracks.history(id, from, to, coord));
+    }
+
     @Operation(summary = "报警增量拉取", description = """
             按游标拉新产生的报警：第一次 cursor=0，之后带上返回的 nextCursor。按报警 ID 升序，一次最多 500 条。
             为保证不漏，只返回几秒之前产生的报警（落库有延迟）。每条带当前状态（是否结束、处置结果）。""")

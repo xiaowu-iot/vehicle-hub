@@ -102,6 +102,7 @@ export const menu: MenuEntry[] = [
     icon: 'DataLine',
     children: [
       page('/sessions', 'sessions', () => import('@/views/device/SessionView.vue'), 'device:view'),
+      page('/history-data', 'history-data', () => import('@/views/device/HistoryDataView.vue'), 'track:view'),
       page('/media-files', 'media-files', () => import('@/views/device/MediaFileView.vue'), 'monitor:view'),
       page(
         '/energy-records',

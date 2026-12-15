@@ -11,10 +11,23 @@ import java.time.Instant;
  * @param receivedAt  平台收到的时间（补传点和定位时间可能差很多）
  * @param mileage     终端里程 km，没有为空
  * @param replay      盲区补传
+ * @param extras      附加信息（油量、信号、卫星数、其余附加信息），没有或没开存储时为 {@link PointExtras#NONE}
  */
 public record TrackPoint(long vehicleId, String terminalId, Instant gpsTime, Instant receivedAt, double lng, double lat,
                          int altitude, double speed, int direction, Double mileage, long alarmFlags, long statusFlags,
-                         boolean replay) {
+                         boolean replay, PointExtras extras) {
+
+    public TrackPoint {
+        extras = extras == null ? PointExtras.NONE : extras;
+    }
+
+    /** 不带附加信息的轨迹点 */
+    public TrackPoint(long vehicleId, String terminalId, Instant gpsTime, Instant receivedAt, double lng, double lat,
+                      int altitude, double speed, int direction, Double mileage, long alarmFlags, long statusFlags,
+                      boolean replay) {
+        this(vehicleId, terminalId, gpsTime, receivedAt, lng, lat, altitude, speed, direction, mileage, alarmFlags,
+                statusFlags, replay, PointExtras.NONE);
+    }
 
     public GeoPoint point() {
         return new GeoPoint(lng, lat);

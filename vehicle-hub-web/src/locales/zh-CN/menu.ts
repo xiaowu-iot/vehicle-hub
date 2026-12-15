@@ -27,6 +27,7 @@ export default {
   registrations: '注册审核',
   sensorTemplates: '传感器模板',
   sessions: '在线连接',
+  historyData: '历史数据',
   mediaFiles: '多媒体',
   energyRecords: '新能源 / 排放',
   driverEvents: '插拔卡记录',

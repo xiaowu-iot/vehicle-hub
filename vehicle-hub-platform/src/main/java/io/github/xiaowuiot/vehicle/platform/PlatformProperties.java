@@ -109,6 +109,11 @@ public class PlatformProperties {
         private double stopSpeedThreshold = 1.0;
         /** 两点间推算速度超过这个值视为漂移点 */
         private double driftSpeedKmh = 160;
+        /**
+         * 轨迹点同时存附加信息（油量、记录仪速度、信号、卫星数，其余附加信息存 JSON），历史数据查询能看到。
+         * 附加信息多的终端会让轨迹表明显变大，不需要的部署可以关掉，只存轨迹字段
+         */
+        private boolean storeExtras = true;
     }
 
     @Data

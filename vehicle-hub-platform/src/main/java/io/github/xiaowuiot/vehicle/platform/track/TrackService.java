@@ -11,13 +11,17 @@ import io.github.xiaowuiot.vehicle.core.geo.GeoPoint;
 import io.github.xiaowuiot.vehicle.core.security.AccessGuard;
 import io.github.xiaowuiot.vehicle.platform.PlatformProperties;
 import io.github.xiaowuiot.vehicle.platform.common.PlatformError;
+import io.github.xiaowuiot.vehicle.platform.tabular.TabularExport;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * 轨迹查询：取原始点 → 过滤漂移 → 统计里程和停留 → 可选抽稀 → 按需转换坐标系。
@@ -56,6 +60,28 @@ public class TrackService {
     }
 
     /**
+     * 历史数据的一行：一个定位点的全部字段（轨迹字段 + 附加信息），不过滤漂移、不抽稀。
+     *
+     * @param t          定位时间
+     * @param receivedAt 平台收到的时间
+     * @param fuel       油量 L
+     * @param extras     其余附加信息（键为附加信息 ID 或解析后的名字）
+     */
+    public record HistoryRow(Instant t, Instant receivedAt, double lng, double lat, double speed, int direction,
+                             int altitude, Double mileage, Double fuel, Double recorderSpeed, Integer signal,
+                             Integer satellites, boolean accOn, boolean located, long alarmFlags, long statusFlags,
+                             boolean replay, Map<String, Object> extras) {
+    }
+
+    /**
+     * @param extraKeys 这段时间里出现过的其余附加信息的键（按第一次出现的顺序），页面按它生成列
+     * @param truncated 点数到了单次查询上限，后面的没有返回
+     */
+    public record HistoryResult(long vehicleId, CoordinateSystem coord, List<String> extraKeys, List<HistoryRow> rows,
+                                boolean truncated) {
+    }
+
+    /**
      * @param simplifyMeters 抽稀容差（米），0 或空表示不抽稀
      * @param filterDrift    是否过滤漂移点
      */
@@ -77,6 +103,41 @@ public class TrackService {
         CoordinateSystem cs = coord == null ? CoordinateSystem.WGS84 : coord;
         return new TrackResult(vehicleId, cs, shown.stream().map(p -> view(p, cs)).toList(),
                 stops.stream().map(s -> view(s, cs)).toList(), stats, raw.size() >= cfg.getMaxQueryPoints());
+    }
+
+    /** 历史数据：一辆车一段时间内每个定位点的全部字段，按定位时间升序。 */
+    public HistoryResult history(long vehicleId, Instant from, Instant to, CoordinateSystem coord) {
+        List<TrackPoint> raw = load(vehicleId, from, to);
+        CoordinateSystem cs = coord == null ? CoordinateSystem.WGS84 : coord;
+        return new HistoryResult(vehicleId, cs, extraKeys(raw), raw.stream().map(p -> row(p, cs)).toList(),
+                raw.size() >= props.getTrack().getMaxQueryPoints());
+    }
+
+    /** 历史数据导出的列：固定字段 + 这段时间出现过的附加信息（列名就是附加信息的键）。 */
+    public TabularExport.Plan<HistoryRow> historyExport(long vehicleId, Instant from, Instant to, CoordinateSystem coord) {
+        HistoryResult r = history(vehicleId, from, to, coord);
+        List<TabularExport.Column<HistoryRow>> cols = new ArrayList<>(List.of(
+                TabularExport.column("platform.col.gpsTime", HistoryRow::t),
+                TabularExport.column("platform.col.receivedAt", HistoryRow::receivedAt),
+                TabularExport.column("platform.col.longitude", HistoryRow::lng),
+                TabularExport.column("platform.col.latitude", HistoryRow::lat),
+                TabularExport.column("platform.col.speedKmh", HistoryRow::speed),
+                TabularExport.column("platform.col.direction", HistoryRow::direction),
+                TabularExport.column("platform.col.altitudeM", HistoryRow::altitude),
+                TabularExport.column("platform.col.mileageKm", HistoryRow::mileage),
+                TabularExport.column("platform.col.fuelL", HistoryRow::fuel),
+                TabularExport.column("platform.col.recorderSpeedKmh", HistoryRow::recorderSpeed),
+                TabularExport.column("platform.col.signal", HistoryRow::signal),
+                TabularExport.column("platform.col.satellites", HistoryRow::satellites),
+                TabularExport.column("platform.col.accOn", HistoryRow::accOn),
+                TabularExport.column("platform.col.located", HistoryRow::located),
+                TabularExport.column("platform.col.alarmFlags", x -> hex(x.alarmFlags())),
+                TabularExport.column("platform.col.statusFlags", x -> hex(x.statusFlags())),
+                TabularExport.column("platform.col.replay", HistoryRow::replay)));
+        for (String key : r.extraKeys()) {
+            cols.add(TabularExport.column(key, x -> x.extras().get(key)));
+        }
+        return new TabularExport.Plan<>(cols, sink -> r.rows().forEach(sink));
     }
 
     public List<StopView> stops(long vehicleId, Instant from, Instant to, Duration minDuration, CoordinateSystem coord) {
@@ -120,6 +181,24 @@ public class TrackService {
         GeoPoint g = CoordinateSystem.WGS84.convert(p.point(), cs);
         return new PointView(p.gpsTime(), g.lng(), g.lat(), p.speed(), p.direction(), p.altitude(), p.mileage(),
                 p.alarmFlags(), p.statusFlags(), p.replay());
+    }
+
+    private static HistoryRow row(TrackPoint p, CoordinateSystem cs) {
+        GeoPoint g = CoordinateSystem.WGS84.convert(p.point(), cs);
+        PointExtras x = p.extras();
+        return new HistoryRow(p.gpsTime(), p.receivedAt(), g.lng(), g.lat(), p.speed(), p.direction(), p.altitude(),
+                p.mileage(), x.fuel(), x.recorderSpeed(), x.signal(), x.satellites(), p.accOn(), p.located(),
+                p.alarmFlags(), p.statusFlags(), p.replay(), x.values());
+    }
+
+    static List<String> extraKeys(List<TrackPoint> points) {
+        Set<String> keys = new LinkedHashSet<>();
+        points.forEach(p -> keys.addAll(p.extras().values().keySet()));
+        return List.copyOf(keys);
+    }
+
+    private static String hex(long v) {
+        return String.format("0x%08X", v);
     }
 
     private static StopView view(TrackAnalyzer.Stop s, CoordinateSystem cs) {
