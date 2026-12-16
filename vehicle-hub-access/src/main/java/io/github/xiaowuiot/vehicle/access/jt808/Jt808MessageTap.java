@@ -1,5 +1,7 @@
 package io.github.xiaowuiot.vehicle.access.jt808;
 
+import io.github.xiaowuiot.protocol.codec.proxy.RealAddress;
+
 import io.github.xiaowuiot.protocol.codec.session.Session;
 import io.github.xiaowuiot.protocol.codec.session.SessionManager;
 import io.github.xiaowuiot.protocol.jt808.Jt808Message;
@@ -36,7 +38,7 @@ public class Jt808MessageTap extends ChannelInboundHandlerAdapter {
         }
         switch (m.getMsgId()) {
             case MessageId.REGISTER ->
-                    Jt808AuthAdapter.withRemoteAddress(Values.address(ctx.channel().remoteAddress()), () -> ctx.fireChannelRead(msg));
+                    Jt808AuthAdapter.withRemoteAddress(Values.address(RealAddress.of(ctx.channel())), () -> ctx.fireChannelRead(msg));
             case MessageId.AUTH -> {
                 Session before = SessionManager.get(ctx.channel());
                 ctx.fireChannelRead(msg);

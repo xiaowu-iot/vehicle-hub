@@ -1,5 +1,6 @@
 package io.github.xiaowuiot.vehicle.access;
 
+import io.github.xiaowuiot.vehicle.core.config.ProxyProtocolProperties;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
@@ -48,6 +49,8 @@ public class AccessProperties {
         private int maxConnectionsPerIp;
         /** IO 线程数，0 表示 CPU 核数 × 2。 */
         private int workerThreads;
+        /** 前面有 HAProxy / 云负载均衡（TLS 卸载）时打开，从 PROXY 头拿设备真实地址。默认关闭。 */
+        private ProxyProtocolProperties proxyProtocol = new ProxyProtocolProperties();
 
         protected Server(int port, int idleSeconds) {
             this.port = port;
@@ -83,6 +86,8 @@ public class AccessProperties {
         private int workerThreads;
         private int maxConnections;
         private int maxConnectionsPerIp;
+        /** 前面有 HAProxy / 云负载均衡（TLS 卸载）时打开，从 PROXY 头拿设备真实地址。默认关闭。 */
+        private ProxyProtocolProperties proxyProtocol = new ProxyProtocolProperties();
         /** 下发给终端的附件服务端口（经过 NAT 映射时与监听端口不同），0 表示与实际监听端口相同。 */
         private int publicPort;
         /** 收到带附件的报警时自动下发 0x9208。 */

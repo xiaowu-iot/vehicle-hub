@@ -1,5 +1,7 @@
 package io.github.xiaowuiot.vehicle.access.energy;
 
+import io.github.xiaowuiot.protocol.codec.proxy.RealAddress;
+
 import io.github.xiaowuiot.vehicle.core.i18n.Messages;
 
 import io.github.xiaowuiot.protocol.codec.session.Session;
@@ -72,7 +74,7 @@ public class EnergyUplinkHandler implements Gb32960Listener {
             switch (dialect.command(frame.command)) {
                 case LOGIN -> {
                     log.info("{} 车辆登入 {}（{}）", dialect.serverName(), frame.vin,
-                            Values.address(session.getChannel().remoteAddress()));
+                            Values.address(RealAddress.of(session.getChannel())));
                     publish(device, frame, dialect.decodeLogin(frame.data), null, now);
                 }
                 case LOGOUT -> {

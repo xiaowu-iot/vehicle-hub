@@ -1,5 +1,6 @@
 package io.github.xiaowuiot.vehicle.media.ingest;
 
+import io.github.xiaowuiot.protocol.codec.proxy.ProxyProtocol;
 import io.github.xiaowuiot.protocol.codec.util.NettyFutures;
 import io.github.xiaowuiot.protocol.jt1078.Jt1078PacketDecoder;
 import io.github.xiaowuiot.vehicle.media.stream.IngestRoute;
@@ -46,7 +47,14 @@ public class IngestServer {
      * @param playbackPort 回放单独端口，0 表示和实时共用
      * @param simLength    SIM 卡号字节数，0 自动识别
      */
-    public record Settings(String bindAddress, int port, int playbackPort, int simLength, Duration readTimeout) {
+    /**
+     * @param proxyProtocol 前面有负载均衡做 TLS 卸载时的 PROXY 协议设置，null 表示关闭
+     */
+    public record Settings(String bindAddress, int port, int playbackPort, int simLength, Duration readTimeout,
+                           ProxyProtocol proxyProtocol) {
+        public Settings(String bindAddress, int port, int playbackPort, int simLength, Duration readTimeout) {
+            this(bindAddress, port, playbackPort, simLength, readTimeout, null);
+        }
     }
 
     private final StreamManager manager;
@@ -76,6 +84,9 @@ public class IngestServer {
         log.info("1078 收流服务已启动：端口 {}{}，下发给终端的地址 {}:{}", livePort(),
                 separatePlayback ? "，回放端口 " + playbackPort() : "（实时、回放、对讲共用）",
                 endpoint.host(), endpoint.livePort());
+        if (settings.proxyProtocol() != null) {
+            log.info("1078 收流服务：{}", settings.proxyProtocol().describe());
+        }
     }
 
     private Channel bind(int port, IngestRoute route) throws InterruptedException {
@@ -93,6 +104,10 @@ public class IngestServer {
                                 .addLast("idle", new IdleStateHandler(idle, 0, 0, TimeUnit.MILLISECONDS))
                                 .addLast("decoder", new Jt1078PacketDecoder(settings.simLength()))
                                 .addLast("ingest", new IngestHandler(manager, route, bytesIn));
+                        if (settings.proxyProtocol() != null) {
+                            // 放在最前面：PROXY 头解析完才往后放行，推流连接的地址是设备真实地址
+                            settings.proxyProtocol().install(ch.pipeline());
+                        }
                     }
                 });
         InetSocketAddress address = settings.bindAddress() == null || settings.bindAddress().isBlank()

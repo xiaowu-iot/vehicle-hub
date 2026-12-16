@@ -157,6 +157,9 @@ public class IntegrationProperties {
         private Duration linkTestInterval = Duration.ofSeconds(60);
         /** 主链路多久没收到数据判定断线。 */
         private Duration idleTimeout = Duration.ofMinutes(3);
+        /** 主链路端口前面有 HAProxy / 云负载均衡（TLS 卸载）时打开，从 PROXY 头拿下级平台真实地址（IP 白名单按它判断）。默认关闭。 */
+        private io.github.xiaowuiot.vehicle.core.config.ProxyProtocolProperties proxyProtocol =
+                new io.github.xiaowuiot.vehicle.core.config.ProxyProtocolProperties();
     }
 
     /** 模拟上级平台：没有真实上级时联调、演示用，基于协议库的 {@code Jt809UpperPlatform}。 */

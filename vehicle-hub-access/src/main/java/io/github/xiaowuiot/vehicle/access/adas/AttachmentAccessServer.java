@@ -1,5 +1,7 @@
 package io.github.xiaowuiot.vehicle.access.adas;
 
+import io.github.xiaowuiot.vehicle.access.support.ProxyProtocols;
+
 import io.github.xiaowuiot.protocol.adas.AsyncAttachmentListener;
 import io.github.xiaowuiot.protocol.adas.AttachmentBodies.AlarmAttachmentInfo;
 import io.github.xiaowuiot.protocol.adas.AttachmentBodies.FileInfo;
@@ -76,6 +78,8 @@ public final class AttachmentAccessServer extends ManagedServer {
                 .rawRecording(false)
                 .asyncListener(this::store)
                 .build();
+        // 前面有负载均衡做 TLS 卸载时，从 PROXY 头拿设备真实地址（默认关闭）
+        server.getTcpServer().setProxyProtocol(ProxyProtocols.of(config.getProxyProtocol()));
         metrics.bindServer("adas-attachment", server.getTcpServer());
     }
 

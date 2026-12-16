@@ -1,5 +1,7 @@
 package io.github.xiaowuiot.vehicle.access.session;
 
+import io.github.xiaowuiot.protocol.codec.proxy.RealAddress;
+
 import io.github.xiaowuiot.vehicle.core.i18n.Messages;
 
 import io.github.xiaowuiot.protocol.codec.session.Session;
@@ -95,7 +97,7 @@ public class LocalSessionRegistry implements SessionRegistry {
     public DeviceSession view(Session session) {
         AccessProtocol protocol = AccessProtocol.ofSessionName(session.getProtocol()).orElse(AccessProtocol.JT808);
         return new DeviceSession(session.getDeviceId(), protocol.protocol(), protocolVersion(protocol, session), nodeId,
-                Values.address(session.getChannel().remoteAddress()), Instant.ofEpochMilli(session.getCreateTime()),
+                Values.address(RealAddress.of(session.getChannel())), Instant.ofEpochMilli(session.getCreateTime()),
                 Instant.ofEpochMilli(session.getLastActiveTime()));
     }
 

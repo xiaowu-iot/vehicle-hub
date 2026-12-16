@@ -1,5 +1,7 @@
 package io.github.xiaowuiot.vehicle.access.jt808;
 
+import io.github.xiaowuiot.vehicle.access.support.ProxyProtocols;
+
 import io.github.xiaowuiot.protocol.adas.ActiveSafetyExtension;
 import io.github.xiaowuiot.protocol.codec.session.SessionManager;
 import io.github.xiaowuiot.protocol.jt1078.Jt1078Extension;
@@ -60,6 +62,8 @@ public class Jt808AccessServer extends ManagedServer {
                 .pipelineCustomizer(pipeline -> installTaps(pipeline, frameTap, messageTap))
                 .build();
         server.getCommandSender().setUploadFlowControl(config.getUploadWindow(), config.getUploadAckTimeout().toMillis());
+        // 前面有负载均衡做 TLS 卸载时，从 PROXY 头拿设备真实地址（默认关闭）
+        server.getTcpServer().setProxyProtocol(ProxyProtocols.of(config.getProxyProtocol()));
         metrics.bindServer("jt808", server.getTcpServer());
     }
 

@@ -1,5 +1,7 @@
 package io.github.xiaowuiot.vehicle.integration.jt809.codec;
 
+import io.github.xiaowuiot.protocol.codec.proxy.RealAddress;
+
 import io.github.xiaowuiot.protocol.codec.util.Checksums;
 import io.github.xiaowuiot.protocol.jt809.Jt809Config;
 import io.github.xiaowuiot.protocol.jt809.Jt809Message;
@@ -73,7 +75,7 @@ public final class MultiPlatformCodec {
                 }
                 ctx.channel().attr(CONFIG).set(config);
             } else if (accessCode != config.getAccessCode()) {
-                log.warn("809 连接 {} 接入码从 {} 变成 {}，断开", ctx.channel().remoteAddress(), config.getAccessCode(), accessCode);
+                log.warn("809 连接 {} 接入码从 {} 变成 {}，断开", RealAddress.of(ctx.channel()), config.getAccessCode(), accessCode);
                 ctx.close();
                 return;
             }
@@ -83,12 +85,12 @@ public final class MultiPlatformCodec {
             }
             int expectedCrc = frame.getUnsignedShort(start + n - 2);
             if (expectedCrc != Checksums.crc16CcittFalse(frame, start, n - 2)) {
-                log.debug("809 连接 {} CRC 不对，丢弃一帧", ctx.channel().remoteAddress());
+                log.debug("809 连接 {} CRC 不对，丢弃一帧", RealAddress.of(ctx.channel()));
                 return;
             }
             long length = frame.readUnsignedInt();
             if (length != n + 2) {
-                log.debug("809 连接 {} 数据长度不符，丢弃一帧", ctx.channel().remoteAddress());
+                log.debug("809 连接 {} 数据长度不符，丢弃一帧", RealAddress.of(ctx.channel()));
                 return;
             }
             long sn = frame.readUnsignedInt();
@@ -107,7 +109,7 @@ public final class MultiPlatformCodec {
                 msg.setTimestamp(timestamp);
                 out.add(msg);
             } catch (RuntimeException e) {
-                log.warn("809 连接 {} 数据体解析失败 0x{}", ctx.channel().remoteAddress(), Integer.toHexString(msgId), e);
+                log.warn("809 连接 {} 数据体解析失败 0x{}", RealAddress.of(ctx.channel()), Integer.toHexString(msgId), e);
             }
         }
     }

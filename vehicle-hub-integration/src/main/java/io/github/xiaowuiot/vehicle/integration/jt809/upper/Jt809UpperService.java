@@ -114,7 +114,8 @@ public class Jt809UpperService implements SmartLifecycle, UpperServer.Callbacks 
         reload();
         var upper = props.getUpper();
         server = new UpperServer(upper.getPort(), upper.getBindAddress(), netty.group(), this, clock,
-                upper.getLinkTestInterval(), upper.getIdleTimeout(), outbound);
+                upper.getLinkTestInterval(), upper.getIdleTimeout(), outbound,
+                proxyProtocol(upper.getProxyProtocol()));
         try {
             server.start();
         } catch (InterruptedException e) {
@@ -372,5 +373,15 @@ public class Jt809UpperService implements SmartLifecycle, UpperServer.Callbacks 
 
     private static String nz(String s) {
         return s == null ? "" : s;
+    }
+
+    /** 配置里的 proxy-protocol → 协议库的设置，没打开时为 null */
+    private static io.github.xiaowuiot.protocol.codec.proxy.ProxyProtocol proxyProtocol(
+            io.github.xiaowuiot.vehicle.core.config.ProxyProtocolProperties p) {
+        if (p == null || !p.isEnabled()) {
+            return null;
+        }
+        return io.github.xiaowuiot.protocol.codec.proxy.ProxyProtocol.of(p.getTrustedProxies(), p.isAllowDirect(),
+                p.getHeaderTimeout() == null ? 0 : p.getHeaderTimeout().toMillis());
     }
 }

@@ -1,5 +1,7 @@
 package io.github.xiaowuiot.vehicle.access.energy;
 
+import io.github.xiaowuiot.vehicle.access.support.ProxyProtocols;
+
 import io.github.xiaowuiot.protocol.codec.session.SessionManager;
 import io.github.xiaowuiot.protocol.gb32960.server.Gb32960Server;
 import io.github.xiaowuiot.vehicle.access.AccessProperties;
@@ -54,6 +56,8 @@ public class EnergyAccessServer extends ManagedServer {
                 .listener(uplink)
                 .pipelineCustomizer(pipeline -> pipeline.addBefore(BUSINESS_HANDLER, EnergyFrameTap.NAME, tap))
                 .build();
+        // 前面有负载均衡做 TLS 卸载时，从 PROXY 头拿设备真实地址（默认关闭）
+        server.getTcpServer().setProxyProtocol(ProxyProtocols.of(config.getProxyProtocol()));
         metrics.bindServer(dialect.protocol().sessionName(), server.getTcpServer());
     }
 

@@ -1,5 +1,7 @@
 package io.github.xiaowuiot.vehicle.media.ingest;
 
+import io.github.xiaowuiot.protocol.codec.proxy.RealAddress;
+
 import io.github.xiaowuiot.protocol.jt1078.FrameAssembler;
 import io.github.xiaowuiot.protocol.jt1078.Jt1078Packet;
 import io.github.xiaowuiot.vehicle.media.stream.IngestRoute;
@@ -81,10 +83,10 @@ final class IngestHandler extends SimpleChannelInboundHandler<Jt1078Packet> {
             // 同一次读到的后续包还会进来：记下拒绝，不再重复认领和打日志
             rejected.set(p.channel);
             if (bindings.isEmpty()) {
-                log.warn("{} 推流 {} 通道 {} 没有经过平台请求，断开", ctx.channel().remoteAddress(), p.sim, p.channel);
+                log.warn("{} 推流 {} 通道 {} 没有经过平台请求，断开", RealAddress.of(ctx.channel()), p.sim, p.channel);
                 ctx.close();
             } else {
-                log.warn("{} 推流 {} 通道 {} 没有经过平台请求，丢弃这个通道", ctx.channel().remoteAddress(), p.sim, p.channel);
+                log.warn("{} 推流 {} 通道 {} 没有经过平台请求，丢弃这个通道", RealAddress.of(ctx.channel()), p.sim, p.channel);
             }
             return null;
         }
@@ -122,7 +124,7 @@ final class IngestHandler extends SimpleChannelInboundHandler<Jt1078Packet> {
     @Override
     public void userEventTriggered(ChannelHandlerContext ctx, Object evt) {
         if (evt instanceof IdleStateEvent) {
-            log.info("{} 推流连接长时间没有数据，断开", ctx.channel().remoteAddress());
+            log.info("{} 推流连接长时间没有数据，断开", RealAddress.of(ctx.channel()));
             ctx.close();
         } else {
             ctx.fireUserEventTriggered(evt);
@@ -131,7 +133,7 @@ final class IngestHandler extends SimpleChannelInboundHandler<Jt1078Packet> {
 
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
-        log.warn("{} 推流连接异常：{}", ctx.channel().remoteAddress(), cause.toString());
+        log.warn("{} 推流连接异常：{}", RealAddress.of(ctx.channel()), cause.toString());
         ctx.close();
     }
 }

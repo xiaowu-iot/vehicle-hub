@@ -68,6 +68,12 @@ vh:
       port: 7808
       max-connections: 20000
       max-connections-per-ip: 50
+      # 前面有 HAProxy / 云负载均衡做 TLS 卸载时打开，从 PROXY 头拿终端真实地址（其他接入端口、vh.media、
+      # vh.integration.jt809.upper 下同名配置），说明见 docs/tls-proxy.md
+      # proxy-protocol:
+      #   enabled: true
+      #   trusted-proxies: [10.0.0.5]   # 负载均衡连平台用的地址或网段
+      #   allow-direct: false           # 其他来源是否允许直连
     adas:
       port: 7809
       # 收到带附件的主动安全报警后自动让终端上传附件

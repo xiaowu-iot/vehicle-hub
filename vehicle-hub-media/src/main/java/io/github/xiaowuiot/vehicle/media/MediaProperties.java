@@ -1,5 +1,6 @@
 package io.github.xiaowuiot.vehicle.media;
 
+import io.github.xiaowuiot.vehicle.core.config.ProxyProtocolProperties;
 import io.github.xiaowuiot.vehicle.media.stream.StreamType;
 import io.github.xiaowuiot.vehicle.media.talk.TalkCodec;
 import lombok.Data;
@@ -26,6 +27,9 @@ public class MediaProperties {
 
     /** 监听地址，空表示所有网卡。 */
     private String bindAddress;
+
+    /** 收流端口前面有 HAProxy / 云负载均衡（TLS 卸载）时打开，从 PROXY 头拿设备真实地址。默认关闭。 */
+    private ProxyProtocolProperties proxyProtocol = new ProxyProtocolProperties();
 
     /** 下发给终端的媒体服务地址，空则取 {@code vh.public-host}。 */
     private String publicHost;

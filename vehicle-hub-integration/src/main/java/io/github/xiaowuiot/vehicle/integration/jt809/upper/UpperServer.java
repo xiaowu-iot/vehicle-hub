@@ -1,5 +1,7 @@
 package io.github.xiaowuiot.vehicle.integration.jt809.upper;
 
+import io.github.xiaowuiot.protocol.codec.proxy.ProxyProtocol;
+import io.github.xiaowuiot.protocol.codec.proxy.RealAddress;
 import io.github.xiaowuiot.protocol.jt809.Jt809Config;
 import io.github.xiaowuiot.protocol.jt809.Jt809Message;
 import io.github.xiaowuiot.protocol.jt809.body.ExgMsg;
@@ -113,12 +115,16 @@ public final class UpperServer {
     private final Duration linkTestInterval;
     private final Duration idleTimeout;
     private final OutboundGuard outbound;
+    /** 前面有负载均衡做 TLS 卸载时的 PROXY 协议设置，null 表示关闭 */
+    private final ProxyProtocol proxyProtocol;
     private final AtomicLong serial = new AtomicLong();
     private final Map<Long, Session> sessions = new ConcurrentHashMap<>();
     private Channel server;
 
     public UpperServer(int port, String bindAddress, EventLoopGroup group, Callbacks callbacks, Clock clock,
-                       Duration linkTestInterval, Duration idleTimeout, OutboundGuard outbound) {
+                       Duration linkTestInterval, Duration idleTimeout, OutboundGuard outbound,
+                       ProxyProtocol proxyProtocol) {
+        this.proxyProtocol = proxyProtocol;
         this.port = port;
         this.bindAddress = bindAddress;
         this.group = group;
@@ -140,11 +146,15 @@ public final class UpperServer {
                             return s == null ? null : s.config();
                         });
                         ch.pipeline().addLast(new MainLinkHandler());
+                        if (proxyProtocol != null) {
+                            // 放在最前面：PROXY 头解析完才往后放行，IP 白名单按下级平台的真实地址判断
+                            proxyProtocol.install(ch.pipeline());
+                        }
                     }
                 })
                 .bind(bindAddress == null || bindAddress.isBlank() ? new InetSocketAddress(port)
                         : new InetSocketAddress(bindAddress, port)).sync().channel();
-        log.info("809 上级平台已启动，主链路端口 {}", port);
+        log.info("809 上级平台已启动，主链路端口 {}{}", port, proxyProtocol == null ? "" : "，" + proxyProtocol.describe());
     }
 
     public void stop() {
@@ -216,7 +226,7 @@ public final class UpperServer {
                 return;
             }
             // 从链路地址是下级自己报的，要过出站检查；但就是它连主链路用的那个 IP 时不算越权（连回对方而已）
-            InetAddress peer = mainLink.remoteAddress() instanceof InetSocketAddress r ? r.getAddress() : null;
+            InetAddress peer = RealAddress.of(mainLink) instanceof InetSocketAddress r ? r.getAddress() : null;
             outbound.resolveAsync(downHost, downPort, a -> a.equals(peer)).whenComplete((address, e) -> {
                 if (e != null) {
                     log.warn("809 下级 {} 从链路地址 {} 不可用：{}", sub.name(), downHost, OutboundGuard.describe(e));
@@ -282,7 +292,7 @@ public final class UpperServer {
         }
 
         SessionStatus status() {
-            return new SessionStatus(sub.id(), sub.name(), sub.accessCode(), String.valueOf(mainLink.remoteAddress()),
+            return new SessionStatus(sub.id(), sub.name(), sub.accessCode(), String.valueOf(RealAddress.of(mainLink)),
                     downOk, loggedInAt, lastActiveAt, locations.sum(), messages.sum());
         }
     }
@@ -305,7 +315,7 @@ public final class UpperServer {
                 return;
             }
             if (s == null) {
-                log.warn("809 连接 {} 没有登录就发 {}，断开", ctx.channel().remoteAddress(), msg);
+                log.warn("809 连接 {} 没有登录就发 {}，断开", RealAddress.of(ctx.channel()), msg);
                 ctx.close();
                 return;
             }
@@ -349,7 +359,7 @@ public final class UpperServer {
         private void login(ChannelHandlerContext ctx, Jt809Message msg) {
             Subordinate sub = callbacks.find(msg.getAccessCode());
             LinkBodies.ConnectReq req = msg.getBody();
-            InetSocketAddress remote = (InetSocketAddress) ctx.channel().remoteAddress();
+            InetSocketAddress remote = (InetSocketAddress) RealAddress.of(ctx.channel());
             int result;
             if (sub == null) {
                 result = LinkBodies.ConnectRsp.BAD_ACCESS_CODE;
@@ -386,7 +396,7 @@ public final class UpperServer {
         @Override
         public void userEventTriggered(ChannelHandlerContext ctx, Object evt) {
             if (evt instanceof IdleStateEvent) {
-                log.warn("809 连接 {} 长时间没有数据，断开", ctx.channel().remoteAddress());
+                log.warn("809 连接 {} 长时间没有数据，断开", RealAddress.of(ctx.channel()));
                 ctx.close();
                 return;
             }
@@ -405,7 +415,7 @@ public final class UpperServer {
 
         @Override
         public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
-            log.debug("809 连接 {} 异常", ctx.channel().remoteAddress(), cause);
+            log.debug("809 连接 {} 异常", RealAddress.of(ctx.channel()), cause);
             ctx.close();
         }
     }

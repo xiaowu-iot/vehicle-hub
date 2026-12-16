@@ -1,5 +1,7 @@
 package io.github.xiaowuiot.vehicle.media.ingest;
 
+import io.github.xiaowuiot.protocol.codec.proxy.RealAddress;
+
 import io.github.xiaowuiot.protocol.jt1078.Jt1078Packet;
 import io.github.xiaowuiot.vehicle.media.stream.Publisher;
 import io.netty.buffer.ByteBuf;
@@ -42,7 +44,7 @@ final class ChannelPublisher implements Publisher {
 
     @Override
     public String remoteAddress() {
-        return String.valueOf(channel.remoteAddress());
+        return String.valueOf(RealAddress.of(channel));
     }
 
     @Override

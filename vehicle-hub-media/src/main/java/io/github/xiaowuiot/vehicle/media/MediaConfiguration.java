@@ -88,8 +88,12 @@ public class MediaConfiguration {
     IngestServer ingestServer(StreamManager streams, MediaEndpoint endpoint, MediaProperties props) {
         int playbackPort = props.getPlaybackPort() > 0 && props.getPlaybackPort() != props.getPort()
                 ? props.getPlaybackPort() : 0;
+        var proxy = props.getProxyProtocol();
+        var proxyProtocol = proxy == null || !proxy.isEnabled() ? null
+                : io.github.xiaowuiot.protocol.codec.proxy.ProxyProtocol.of(proxy.getTrustedProxies(),
+                        proxy.isAllowDirect(), proxy.getHeaderTimeout() == null ? 0 : proxy.getHeaderTimeout().toMillis());
         return new IngestServer(streams, endpoint, new IngestServer.Settings(props.getBindAddress(), props.getPort(),
-                playbackPort, props.getSimLength(), props.getReadTimeout()));
+                playbackPort, props.getSimLength(), props.getReadTimeout(), proxyProtocol));
     }
 
     @Bean
