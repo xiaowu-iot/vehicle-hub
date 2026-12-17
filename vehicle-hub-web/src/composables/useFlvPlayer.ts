@@ -6,6 +6,21 @@ import { backendUrl } from '@/utils/url'
 
 export type PlayerState = 'idle' | 'loading' | 'playing' | 'error'
 
+function isHevc(codec: string): boolean {
+  return /^(hvc1|hev1)/i.test(codec)
+}
+
+/** MSE 能不能解这个编码（Safari 是 ManagedMediaSource） */
+function mseSupports(codec: string): boolean {
+  const type = `video/mp4; codecs="${codec}"`
+  const managed = (window as { ManagedMediaSource?: { isTypeSupported(t: string): boolean } })
+    .ManagedMediaSource
+  return (
+    (typeof MediaSource !== 'undefined' && MediaSource.isTypeSupported(type)) ||
+    (managed?.isTypeSupported(type) ?? false)
+  )
+}
+
 /**
  * FLV 播放（mpegts.js，http:// 或 ws:// 地址都行）+ 随路声音（单独的 .audio 流，WebAudio 播放，取消静音时才连）。
  *
@@ -49,14 +64,28 @@ export function useFlvPlayer(video: Ref<HTMLVideoElement | undefined>) {
         autoCleanupSourceBuffer: true,
       },
     )
-    p.on(mpegts.Events.ERROR, (_type: string, detail: string) => {
+    // 视频编码（mpegts 解出来的 codecs 串，H.265 是 hvc1.xxx），出错时用来判断是不是浏览器不支持 H.265
+    let videoCodec = ''
+    p.on(mpegts.Events.ERROR, (_type: string, detail: string, info?: { msg?: string }) => {
       state.value = 'error'
-      error.value =
-        detail === 'HttpStatusCodeInvalid'
-          ? t('common.error.streamInvalid')
-          : t('common.error.playFailed', { detail })
+      if (detail === 'HttpStatusCodeInvalid') {
+        error.value = t('common.error.streamInvalid')
+      } else if (isHevc(videoCodec) || /hvc1|hev1/i.test(info?.msg ?? '')) {
+        error.value = t('common.error.hevcUnsupported')
+      } else {
+        error.value = t('common.error.playFailed', { detail })
+      }
     })
-    p.on(mpegts.Events.MEDIA_INFO, () => (state.value = 'playing'))
+    p.on(mpegts.Events.MEDIA_INFO, (info: mpegts.MSEPlayerMediaInfo) => {
+      videoCodec = info.videoCodec ?? ''
+      // 浏览器解不了 H.265（没开硬件加速、系统缺解码器、老版本浏览器）时直接说明，不让人对着黑屏等
+      if (isHevc(videoCodec) && !mseSupports(videoCodec)) {
+        state.value = 'error'
+        error.value = t('common.error.hevcUnsupported')
+        return
+      }
+      if (state.value !== 'error') state.value = 'playing'
+    })
     p.attachMediaElement(video.value!)
     p.load()
     void Promise.resolve(p.play()).catch(() => undefined)

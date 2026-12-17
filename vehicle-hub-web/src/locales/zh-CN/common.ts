@@ -74,6 +74,8 @@ export default {
     mseUnsupported: '浏览器不支持 MSE，无法播放 FLV',
     streamInvalid: '流不存在或令牌失效',
     playFailed: '播放出错：{detail}',
+    hevcUnsupported:
+      '视频是 H.265 编码，当前浏览器解不了：请用新版 Chrome / Edge 并开启硬件加速，或把终端视频编码改成 H.264',
     talkClosed: '对讲连接已断开',
     talkFailed: '对讲连接失败',
     micUnsupported: '浏览器不支持麦克风（需要 HTTPS 或 localhost 访问）',

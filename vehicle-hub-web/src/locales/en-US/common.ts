@@ -75,6 +75,8 @@ export default {
     mseUnsupported: 'This browser does not support MSE, so FLV cannot be played',
     streamInvalid: 'The stream does not exist or the token is invalid',
     playFailed: 'Playback error: {detail}',
+    hevcUnsupported:
+      'The video is H.265 and this browser cannot decode it: use a recent Chrome / Edge with hardware acceleration on, or switch the terminal to H.264',
     talkClosed: 'Intercom connection closed',
     talkFailed: 'Intercom connection failed',
     micUnsupported: 'This browser does not support the microphone (HTTPS or localhost is required)',
