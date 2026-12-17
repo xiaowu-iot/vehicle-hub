@@ -306,7 +306,12 @@ onBeforeUnmount(() => realtime.release())
                 <el-icon><Grid /></el-icon>
               </el-button>
             </div>
-            <div v-if="expanded === row.vehicle.vehicleId" class="live__channels">
+            <!-- 通道缩进到车辆下面：竖线从车辆的展开箭头往下引，层级和组织树一致 -->
+            <div
+              v-if="expanded === row.vehicle.vehicleId"
+              class="live__channels"
+              :style="{ marginLeft: `${10 + row.depth * 14}px` }"
+            >
               <button
                 v-for="ch in channels"
                 :key="ch.no"
@@ -450,7 +455,9 @@ onBeforeUnmount(() => realtime.release())
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 4px;
-    padding: 4px 4px 8px 22px;
+    padding: 4px 4px 8px 12px;
+    margin-bottom: 2px;
+    border-left: 1px solid var(--el-border-color);
   }
 
   &__channel {
