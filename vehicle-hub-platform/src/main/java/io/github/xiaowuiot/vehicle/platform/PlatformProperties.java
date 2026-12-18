@@ -129,6 +129,13 @@ public class PlatformProperties {
         private int onlineLogDays = 90;
         private int commandRecordDays = 90;
         private int energyRecordDays = 30;
+        /**
+         * 主动安全报警附件（照片、视频片段）保留天数，到期删存储里的文件和附件记录；0 表示不清理。
+         * 车多时附件是硬盘占用的大头，按硬盘容量调小（如 30~90 天）
+         */
+        private int attachmentDays = 365;
+        /** 终端上传的多媒体（0x0801 拍照、录音、录像）保留天数，到期删文件和记录；0 表示不清理 */
+        private int mediaDays = 365;
     }
 
     @Data

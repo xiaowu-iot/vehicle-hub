@@ -150,6 +150,17 @@ vehicle-hub/firmware/20261213/…               remote-upgrade package
 
 The database stores only the file key, not the prefix or bucket, so changing the bucket or prefix only means moving the objects. When switching from local storage to object storage, upload the directories under `{vh.data-dir}/files` unchanged to `bucket/prefix/` (e.g. `mc mirror data/files minio/vh-files/vehicle-hub`) and old attachments keep working.
 
+### Expiry
+
+Alarm attachments and JT/T 808 multimedia are deleted automatically after their retention period: every day at 03:50 the platform deletes files older than the period, together with their records, for both local and object storage. If the storage is temporarily unreachable, records whose files could not be deleted are kept and retried the next day.
+
+| Setting | Default | Description |
+|---|---|---|
+| `vh.platform.retention.attachment-days` | `365` | Days to keep active-safety alarm attachments (photos, video clips). `0` keeps them forever |
+| `vh.platform.retention.media-days` | `365` | Days to keep JT/T 808 multimedia (photos, audio, video). `0` keeps them forever |
+
+With many vehicles, attachments take most of the disk: at about 2 MB per alarm (3 photos + 1 video clip), 10,000 vehicles with 5 attachment alarms each per day add about 100 GB a day. Lower the retention (e.g. 30–90 days) to fit the disk or bucket. Alarm records themselves are kept separately, per `vh.platform.alarm.retention-days`.
+
 ## 4. How downloads work
 
 - When a page shows an attachment, photo or video, it first calls `GET /api/v1/attachments/{id}/link` (`/media-files/{id}/link` for multimedia) to get a direct URL:

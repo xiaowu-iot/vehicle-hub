@@ -126,6 +126,10 @@ vh:
       policy: AUTO
     track:
       retention-months: 12
+    # 报警附件、808 多媒体按天保留，到期删文件和记录（0 表示不清理）。车多时附件很占硬盘，按容量调小
+    # retention:
+    #   attachment-days: 365
+    #   media-days: 365
       # 轨迹点同时存位置附加信息（油量、信号、卫星数和其余附加信息），历史数据页能查；不需要的可以关掉，轨迹表会小一些。
       # 升级后第一次写入以前建的月表时会给它补上这几列（都是可空列，MySQL 8 秒级完成）
       store-extras: true
