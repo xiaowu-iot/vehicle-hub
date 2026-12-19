@@ -114,7 +114,8 @@ class DeviceDataControllerTest {
         assertThat(link.url()).startsWith("https://bucket.example.com/attachment/20261213/abc.html");
         assertThat(link.expiresAt()).isBetween(before.plus(Duration.ofMinutes(29)), Instant.now().plus(Duration.ofMinutes(30)));
         assertThat(store.ttl).isEqualTo(Duration.ofMinutes(30));
-        assertThat(store.fileName).isEqualTo("evil.html");
+        // 终端给的文件名不在安全扩展名里：下载名补 .bin
+        assertThat(store.fileName).isEqualTo("evil.html.bin");
         // 不可信类型的预签名地址也要强制下载
         assertThat(store.inline).isFalse();
         verify(f.guard()).checkTerminal("13800000001");

@@ -9,6 +9,7 @@ import io.github.xiaowuiot.vehicle.core.config.HubProperties;
 import io.github.xiaowuiot.vehicle.core.config.HubRole;
 import io.github.xiaowuiot.vehicle.core.model.SafetyAlarm;
 import io.github.xiaowuiot.vehicle.core.security.AccessGuard;
+import io.github.xiaowuiot.vehicle.core.storage.FileKeys;
 import io.github.xiaowuiot.vehicle.core.storage.FileStore;
 import io.github.xiaowuiot.vehicle.platform.common.PageQuery;
 import io.github.xiaowuiot.vehicle.platform.common.PlatformError;
@@ -178,7 +179,7 @@ public class DeviceDataController {
     private StoredFile attachmentFile(long id) {
         AttachmentFile f = attachments.findById(id).orElseThrow(() -> BizException.notFound(Messages.get("platform.entity.attachment")));
         guard.checkTerminal(f.getTerminalId());
-        return new StoredFile(f.getFileKey(), f.getFileName());
+        return new StoredFile(f.getFileKey(), FileKeys.safeTerminalFileName(f.getFileName()));
     }
 
     @Operation(summary = "新能源 / 排放数据", description = "GB/T 32960、HJ 1239 数据包，data 为按信息类型解析后的 JSON")
