@@ -21,6 +21,7 @@ import org.slf4j.LoggerFactory;
 
 import java.time.Clock;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
 /**
@@ -43,6 +44,10 @@ public final class AttachmentAccessServer extends ManagedServer {
 
     /** 存储故障时每个附件都会失败，日志限流。 */
     private static final RateLimitedLog STORE_FAILURE_LOG =
+            new RateLimitedLog(LoggerFactory.getLogger(AttachmentAccessServer.class), 1000);
+
+    /** 拒收的附件可能成批来（扫描、伪造上传），日志限流。 */
+    private static final RateLimitedLog UNREQUESTED_LOG =
             new RateLimitedLog(LoggerFactory.getLogger(AttachmentAccessServer.class), 1000);
 
     private final AttachmentServer server;
@@ -89,6 +94,13 @@ public final class AttachmentAccessServer extends ManagedServer {
      */
     CompletionStage<Void> store(AlarmAttachmentInfo info, FileInfo file, byte[] data) {
         Optional<AttachmentRequests.Request> request = requests.find(info.alarmNo);
+        if (request.isEmpty() && !config.isAcceptUnrequested()) {
+            // 平台没让传的附件不落盘：附件端口不鉴权，伪造的上传不能占存储
+            UNREQUESTED_LOG.warn("拒收没有下发记录的附件",
+                    "终端 ID %s，报警编号 %s，文件 %s，%d 字节".formatted(info.terminalId, info.alarmNo, file.name, data.length),
+                    null);
+            return CompletableFuture.failedFuture(new IllegalStateException("没有下发记录的附件：" + info.alarmNo));
+        }
         DeviceRef device = request.map(r -> resolver.jt808(r.terminalId()))
                 // 平台重启后丢了下发记录：只能用附件里的终端 ID，平台据报警编号自行关联
                 .orElseGet(() -> DeviceRef.unregistered(info.terminalId));

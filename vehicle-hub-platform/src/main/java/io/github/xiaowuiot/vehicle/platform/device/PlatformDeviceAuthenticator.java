@@ -53,6 +53,8 @@ public class PlatformDeviceAuthenticator implements DeviceAuthenticator {
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
+    /** 待审核表满时上次打日志的时间 */
+    private final java.util.concurrent.atomic.AtomicLong pendingFullLoggedAt = new java.util.concurrent.atomic.AtomicLong();
     /** 注册成功、还没鉴权通过的终端 */
     private final Cache<String, String> recentlyIssued;
 
@@ -239,7 +241,19 @@ public class PlatformDeviceAuthenticator implements DeviceAuthenticator {
     }
 
     void savePending(Registration r) {
-        PendingRegistration p = pendings.findByTerminalId(r.terminalId()).orElseGet(() -> {
+        java.util.Optional<PendingRegistration> existing = pendings.findByTerminalId(r.terminalId());
+        int max = props.getRegistration().getMaxPending();
+        if (existing.isEmpty() && max > 0 && pendings.count() >= max) {
+            // 被灌的时候每秒可能上千次，日志每分钟最多一条，免得把日志写爆
+            long now = clock.millis();
+            long last = pendingFullLoggedAt.get();
+            if (now - last >= 60_000 && pendingFullLoggedAt.compareAndSet(last, now)) {
+                log.warn("待审核注册已到上限 {} 条，新的未登记终端不再记录（例如 {}，来自 {}）；审核或删除一些后恢复",
+                        max, r.terminalId(), r.remoteAddress());
+            }
+            return;
+        }
+        PendingRegistration p = existing.orElseGet(() -> {
             PendingRegistration n = new PendingRegistration();
             n.setTerminalId(r.terminalId());
             n.setAttempts(0);

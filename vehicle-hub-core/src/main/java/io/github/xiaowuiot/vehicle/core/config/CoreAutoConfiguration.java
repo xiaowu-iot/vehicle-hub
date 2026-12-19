@@ -120,7 +120,7 @@ public class CoreAutoConfiguration {
     FileStore localFileStore(HubProperties props) throws IOException {
         var dir = props.getStorage().getLocalDir() != null ? props.getStorage().getLocalDir()
                 : props.getDataDir().resolve("files");
-        return new LocalFileStore(dir, ZoneId.of(props.getZone()));
+        return new LocalFileStore(dir, ZoneId.of(props.getZone()), props.getStorage().getMinFreeSpace().toBytes());
     }
 
     /** vh.storage.type=s3：S3 兼容的对象存储（AWS S3、MinIO、阿里云 OSS、腾讯云 COS 等）。 */

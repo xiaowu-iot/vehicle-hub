@@ -94,6 +94,11 @@ public class AccessProperties {
         private boolean autoFetch = true;
         /** 同一个报警在这段时间内只下发一次 0x9208（终端会在多条 0x0200 里重复带同一个报警）。 */
         private Duration fetchDedupWindow = Duration.ofHours(1);
+        /**
+         * 收不收平台没有下发过 0x9208 的附件。附件端口不鉴权，默认不收：否则任何人都能往存储里写文件。
+         * 代价是平台重启前下发、重启后才传上来的附件会被拒（下发记录在内存里），需要时再打开。
+         */
+        private boolean acceptUnrequested = false;
         /** 单个附件上限，附件在内存里拼装。 */
         private DataSize maxFileSize = DataSize.ofMegabytes(64);
         /**

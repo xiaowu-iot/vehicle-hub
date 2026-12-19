@@ -6,6 +6,7 @@ import io.github.xiaowuiot.vehicle.core.device.DeviceAuthenticator.RegistrationR
 import io.github.xiaowuiot.vehicle.core.device.DeviceDirectory;
 import io.github.xiaowuiot.vehicle.core.device.DeviceRef;
 import io.github.xiaowuiot.vehicle.platform.IntegrationTestSupport;
+import io.github.xiaowuiot.vehicle.platform.PlatformProperties;
 import io.github.xiaowuiot.vehicle.platform.security.AuthPrincipal;
 import io.github.xiaowuiot.vehicle.platform.security.PlatformAuthentication;
 import io.github.xiaowuiot.vehicle.platform.setting.SettingService;
@@ -49,6 +50,8 @@ class DeviceRegistrationIntegrationTest extends IntegrationTestSupport {
     VehicleService vehicleService;
     @Autowired
     TerminalService terminalService;
+    @Autowired
+    PlatformProperties props;
 
     @AfterEach
     void restorePolicy() {
@@ -161,6 +164,28 @@ class DeviceRegistrationIntegrationTest extends IntegrationTestSupport {
         RegistrationResult ok = authenticator.register(registration(tid, null));
         assertThat(ok.ok()).isTrue();
         assertThat(authenticator.authenticate(tid, ok.authCode(), null, null)).isTrue();
+    }
+
+    @Test
+    void reviewQueueStopsGrowingAtTheCap() throws Exception {
+        policy(RegistrationPolicy.REVIEW);
+        int before = props.getRegistration().getMaxPending();
+        try {
+            String known = "139" + suffix() + "41";
+            authenticator.register(registration(known, null));
+            assertThat(writer.awaitIdle(5000)).isTrue();
+            props.getRegistration().setMaxPending((int) pendings.count());
+
+            // 到上限：新终端不再记录，已在列表里的照常更新
+            String flood = "139" + suffix() + "42";
+            authenticator.register(registration(flood, null));
+            authenticator.register(registration(known, null));
+            assertThat(writer.awaitIdle(5000)).isTrue();
+            assertThat(pendings.findByTerminalId(flood)).isEmpty();
+            assertThat(pendings.findByTerminalId(known).orElseThrow().getAttempts()).isEqualTo(2);
+        } finally {
+            props.getRegistration().setMaxPending(before);
+        }
     }
 
     @Test

@@ -78,6 +78,9 @@ vh:
       port: 7809
       # 收到带附件的主动安全报警后自动让终端上传附件
       auto-fetch: true
+      # 附件端口不鉴权：默认只收平台下发过 0x9208 的附件，伪造的上传不落盘。
+      # 平台重启前下发、重启后才传上来的附件会被拒，确实需要时再打开
+      # accept-unrequested: false
     gb32960:
       enabled: true
       port: 7814
@@ -124,6 +127,8 @@ vh:
     registration:
       # 未登记终端注册时：AUTO 自动建档 / REVIEW 进待审核列表 / REJECT 拒绝
       policy: AUTO
+      # REVIEW 时待审核列表最多保留多少条，满了新的未登记终端不再记录（端口对公网时防止被灌满），0 不限
+      # max-pending: 1000
     track:
       retention-months: 12
     # 报警附件、808 多媒体按天保留，到期删文件和记录（0 表示不清理）。车多时附件很占硬盘，按容量调小

@@ -43,4 +43,19 @@ class LocalFileStoreTest {
         assertThat(store.put("export", "report.tar.gz/../../x", new byte[1])).doesNotContain("..");
         assertThat(store.put("export", "noext", new byte[1])).doesNotContain(".");
     }
+
+    @Test
+    void refusesWritesWhenDiskWouldDropBelowMinimumFree() throws Exception {
+        // 要求剩余空间比整块盘还大：一定写不进去，也不会留下文件
+        FileStore full = new LocalFileStore(dir, ZoneId.of("UTC"), Long.MAX_VALUE / 2);
+        assertThatThrownBy(() -> full.put("attachment", "a.jpg", "x".getBytes(StandardCharsets.UTF_8)))
+                .isInstanceOf(java.io.IOException.class);
+        try (var files = java.nio.file.Files.walk(dir)) {
+            assertThat(files.filter(java.nio.file.Files::isRegularFile)).isEmpty();
+        }
+
+        // 0 表示不检查
+        FileStore unchecked = new LocalFileStore(dir, ZoneId.of("UTC"), 0);
+        assertThat(unchecked.put("attachment", "a.jpg", "x".getBytes(StandardCharsets.UTF_8))).isNotBlank();
+    }
 }

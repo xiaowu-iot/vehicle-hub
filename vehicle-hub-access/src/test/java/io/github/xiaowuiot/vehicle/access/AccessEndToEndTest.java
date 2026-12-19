@@ -191,7 +191,9 @@ class AccessEndToEndTest {
                 .withPropertyValues(
                         "vh.data-dir=" + dataDir.toString().replace('\\', '/'),
                         "vh.access.adas.port=0",
-                        "vh.access.adas.auto-fetch=false")
+                        "vh.access.adas.auto-fetch=false",
+                        // 这里没有走 0x9208 下发，直接上传：要显式允许收没有下发记录的附件
+                        "vh.access.adas.accept-unrequested=true")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     List<HubEvent> events = new CopyOnWriteArrayList<>();
@@ -226,6 +228,34 @@ class AccessEndToEndTest {
                         assertThat(in.readAllBytes()).isEqualTo(video);
                     }
                     assertThat(store.attempts.get()).isEqualTo(2);
+                    t.close();
+                });
+    }
+
+    /**
+     * 附件端口不鉴权：默认不收平台没下发过 0x9208 的附件，不落盘、不发事件，回「补传」。
+     */
+    @Test
+    void unrequestedAttachmentIsRejectedByDefault() throws Exception {
+        FlakyFileStore store = new FlakyFileStore(new LocalFileStore(dataDir.resolve("files-unrequested"), ZONE));
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(CoreAutoConfiguration.class, AccessAutoConfiguration.class))
+                .withUserConfiguration(AccessConfiguration.class, AdasAccessConfiguration.class)
+                .withBean(FileStore.class, () -> store)
+                .withPropertyValues(
+                        "vh.data-dir=" + dataDir.toString().replace('\\', '/'),
+                        "vh.access.adas.port=0",
+                        "vh.access.adas.auto-fetch=false")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    List<HubEvent> events = new CopyOnWriteArrayList<>();
+                    context.getBean(EventBus.class).subscribe(EventBus.Spec.of("e2e-unrequested"), events::add);
+                    AttachmentTerminal t = new AttachmentTerminal(context.getBean(AttachmentAccessServer.class).port(),
+                            AlarmKeys.newAlarmNo(), "forged".repeat(50).getBytes());
+                    t.upload();
+                    assertThat(t.awaitResult().result).isEqualTo(AttachmentBodies.UploadResult.RESEND);
+                    assertThat(store.attempts.get()).as("伪造的附件不能写存储").isZero();
+                    assertThat(events).noneMatch(AttachmentReceived.class::isInstance);
                     t.close();
                 });
     }

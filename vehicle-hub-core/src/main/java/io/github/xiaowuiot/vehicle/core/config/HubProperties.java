@@ -4,6 +4,8 @@ import io.github.xiaowuiot.vehicle.core.storage.S3Provider;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import org.springframework.util.unit.DataSize;
+
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -48,6 +50,11 @@ public class HubProperties {
         private String type = "local";
         /** 本地存储目录，默认 {dataDir}/files */
         private Path localDir;
+        /**
+         * 本地存储所在磁盘至少留这么多空间：写入后剩余空间会低于它时拒绝写入（附件让终端稍后重传），
+         * 防止附件、多媒体把磁盘写满、拖垮同一块盘上的数据库和其他服务。0 表示不检查
+         */
+        private DataSize minFreeSpace = DataSize.ofGigabytes(1);
         /** 下载链接的有效期：对象存储时浏览器拿到的是预签名地址，过期后要重新获取 */
         private Duration presignTtl = Duration.ofMinutes(10);
         private S3 s3 = new S3();

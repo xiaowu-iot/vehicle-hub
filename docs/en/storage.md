@@ -19,6 +19,7 @@ All settings live under `vh.storage` in `config/application.yml` (see [config/ap
 |---|---|---|
 | `vh.storage.type` | `local` | `local` or `s3` |
 | `vh.storage.local-dir` | `{vh.data-dir}/files` | Local directory, used with `local` |
+| `vh.storage.min-free-space` | `1GB` | With `local`, refuse a write that would leave less free disk space than this (alarm attachments are retried by the terminal later), so attachments and multimedia cannot fill the disk. `0` disables the check |
 | `vh.storage.presign-ttl` | `10m` | With object storage, how long the browser download URL (presigned URL) stays valid; at most 7 days |
 | `vh.storage.s3.provider` | `custom` | Provider: `aws` / `minio` / `aliyun` / `tencent` / `custom`. Supplies defaults for the endpoint and addressing style (see the next table) |
 | `vh.storage.s3.region` | per provider | Region. Required for `aliyun` and `tencent`; `aws` defaults to `us-east-1`; usually not needed for `minio` and `custom` |

@@ -65,6 +65,11 @@ public class PlatformProperties {
         /** 已注册过的终端再次注册时是否返回原鉴权码；关闭时只在首次注册后的窗口期内返回，防止知道终端号就能冒充 */
         private boolean revealExistingAuthCode = false;
         private Duration reRegisterWindow = Duration.ofMinutes(10);
+        /**
+         * 待审核注册最多保留多少条（REVIEW 策略）。端口对公网时，伪造的终端号能把待审核表灌满；
+         * 到上限后新的未登记终端不再记录（已在列表里的照常更新），审核或删掉一些后恢复。0 表示不限
+         */
+        private int maxPending = 1000;
     }
 
     @Data

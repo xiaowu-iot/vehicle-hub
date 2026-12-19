@@ -19,6 +19,7 @@
 |---|---|---|
 | `vh.storage.type` | `local` | `local` 或 `s3` |
 | `vh.storage.local-dir` | `{vh.data-dir}/files` | 本地目录，`local` 时用 |
+| `vh.storage.min-free-space` | `1GB` | `local` 时，写入后磁盘剩余空间会低于它就拒绝写入（报警附件让终端稍后重传），防止附件、多媒体把磁盘写满。`0` 表示不检查 |
 | `vh.storage.presign-ttl` | `10m` | 对象存储时浏览器下载地址（预签名地址）的有效期，最长 7 天 |
 | `vh.storage.s3.provider` | `custom` | 服务商：`aws` / `minio` / `aliyun` / `tencent` / `custom`。按它补 endpoint 和访问风格的默认值（见下表） |
 | `vh.storage.s3.region` | 按服务商 | 区域。`aliyun`、`tencent` 必填；`aws` 默认 `us-east-1`；`minio`、`custom` 一般不用填 |
