@@ -74,6 +74,7 @@ java -jar vehicle-hub-server/target/vehicle-hub.jar
 - No terminals at hand? Use the companion simulator [Wusim](#companion-tools) to bring JT/T 808 terminals and GB/T 32960 EVs online in bulk.
 - Embedded H2 is used by default with data in `./data`. For production use MySQL 8, see [config/application.yml.example](config/application.yml.example).
 - Attachments, photos and upgrade packages are kept in the local directory `./data/files` by default. With many files or a multi-node deployment you can switch to object storage: set `vh.storage.s3.provider` to `aws` / `minio` / `aliyun` / `tencent` and usually just add the region, bucket and keys (plus the URL for MinIO); use `custom` for other S3-compatible services. Examples and notes for all four (OSS and COS only support virtual-hosted style, MinIO uses path-style) are in [File storage](docs/en/storage.md).
+- Opening the web UI over a domain name or HTTPS: put Nginx in front. Video and live updates use WebSocket, see [Reverse proxy](docs/en/reverse-proxy.md) for the configuration.
 - Terminals over TLS: put HAProxy or a cloud load balancer in front to terminate TLS and enable `proxy-protocol` on the device ports to get real terminal addresses, see [TLS and load balancers](docs/en/tls-proxy.md).
 
 ### Docker
@@ -143,6 +144,7 @@ APIs may change before 1.0; check the release notes before upgrading.
 | [Video forwarding](vehicle-hub-media/docs/forwarding.md) | FLV / WS-FLV / HLS (m3u8) / fMP4 (mp4) / TS / RTSP / RTMP / WebRTC for third parties via ZLMediaKit |
 | [GB/T 28181 access](docs/en/gb28181.md) | GB/T 28181 devices, live view, PTZ, vehicle binding, cascading to a superior GB/T 28181 platform, ports and ZLMediaKit setup |
 | [File storage](docs/en/storage.md) | Local directory or S3-compatible object storage (AWS S3, MinIO, OSS, COS): settings, downloads, migrating from local |
+| [Reverse proxy](docs/en/reverse-proxy.md) | Domain name and HTTPS with Nginx: WebSocket forwarding, platform settings, troubleshooting video |
 | [TLS and load balancers](docs/en/tls-proxy.md) | Terminals over TLS: terminate TLS on HAProxy or a cloud load balancer and enable the PROXY protocol on device ports to get real terminal addresses |
 | [MCP](vehicle-hub-ai/docs/mcp.en.md) | Let Claude and other agents use the platform directly |
 | [Web UI](vehicle-hub-web/README.en.md) | Frontend project and i18n conventions |
