@@ -166,6 +166,39 @@ class DeviceRegistrationIntegrationTest extends IntegrationTestSupport {
         assertThat(authenticator.authenticate(tid, ok.authCode(), null, null)).isTrue();
     }
 
+    /** 待审核的终端不属于任何组织：只管一部分组织的账号看不到别人的终端，也不能审核到自己名下。 */
+    @Test
+    void pendingRegistrationsAreOnlyForUsersCoveringAllOrgs() throws Exception {
+        policy(RegistrationPolicy.REVIEW);
+        String tid = "139" + suffix() + "22";
+        authenticator.register(registration(tid, "粤D" + suffix().substring(1)));
+        assertThat(writer.awaitIdle(5000)).isTrue();
+        long id = pendings.findByTerminalId(tid).orElseThrow().getId();
+
+        String s = suffix();
+        long org = createdId(call(HttpMethod.POST, "/api/v1/orgs", admin(),
+                Map.of("name", "审核范围 " + s, "parentId", 1), 200));
+        long role = createdId(call(HttpMethod.POST, "/api/v1/roles", admin(), Map.of("code", "review-" + s,
+                "name", "终端管理 " + s, "permissions", List.of("device:view", "device:manage", "org:view")), 200));
+        call(HttpMethod.POST, "/api/v1/users", admin(), Map.of("username", "part" + s, "displayName", "分公司",
+                "password", "Passw0rd1", "orgId", org, "roleIds", List.of(role)), 200);
+        call(HttpMethod.POST, "/api/v1/users", admin(), Map.of("username", "whole" + s, "displayName", "总部",
+                "password", "Passw0rd1", "orgId", 1, "roleIds", List.of(role)), 200);
+
+        String part = login("part" + s, "Passw0rd1");
+        assertThat(call(HttpMethod.GET, "/api/v1/registrations?keyword=" + tid, part, null, 200)
+                .get("data").get("items")).isEmpty();
+        String url = "/api/v1/registrations/" + id;
+        call(HttpMethod.POST, url + "/approve", part, Map.of("orgId", org), 403);
+        call(HttpMethod.POST, url + "/reject", part, null, 403);
+        call(HttpMethod.DELETE, url, part, null, 403);
+        assertThat(terminals.findByTerminalId(tid)).isEmpty();
+
+        // 不是超级管理员，但管着全部组织：照常能看能审
+        assertThat(call(HttpMethod.GET, "/api/v1/registrations?keyword=" + tid, login("whole" + s, "Passw0rd1"), null,
+                200).get("data").get("items")).hasSize(1);
+    }
+
     @Test
     void reviewQueueStopsGrowingAtTheCap() throws Exception {
         policy(RegistrationPolicy.REVIEW);

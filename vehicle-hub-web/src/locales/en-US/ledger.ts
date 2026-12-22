@@ -65,7 +65,7 @@ export default {
     confirmReject: 'Reject the registration request from terminal {id}?',
     confirmRemove: 'Delete this registration request?',
     alert:
-      'When "Unregistered terminal policy" in system settings is REVIEW, registration requests from unregistered terminals land here and are filed automatically once approved.',
+      'When "Unregistered terminal policy" in system settings is REVIEW, registration requests from unregistered terminals land here and are filed automatically once approved. Only administrators of the whole platform can see and review them; other accounts can add their own terminals on the Terminals page.',
     approveTitle: 'Approve registration · {id}',
     byPlate: 'Create a record for plate {plate} and bind it',
     noPlate: 'No plate number in the registration info',

@@ -64,7 +64,8 @@ export default {
     approved: '已通过，终端下次注册即可成功',
     confirmReject: '拒绝终端 {id} 的注册申请？',
     confirmRemove: '删除这条注册申请？',
-    alert: '系统设置里「未登记终端注册策略」为 REVIEW 时，未登记终端的注册请求会进入这里，通过后自动建档。',
+    alert:
+      '系统设置里「未登记终端注册策略」为 REVIEW 时，未登记终端的注册请求会进入这里，通过后自动建档。只有管理整个平台的管理员能看到和审核；其他账号请在「终端」里直接登记自己的终端。',
     approveTitle: '通过注册 · {id}',
     byPlate: '按车牌 {plate} 建档并绑定',
     noPlate: '注册信息里没有车牌',

@@ -18,6 +18,9 @@ public interface OrganizationRepository extends JpaRepository<Organization, Long
 
     boolean existsByParentId(Long parentId);
 
+    @Query("select o.id from Organization o")
+    List<Long> findAllIds();
+
     /** 移动组织时整体改写子树路径前缀。 */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update Organization o set o.path = concat(:newPrefix, substring(o.path, :oldLength + 1)) "

@@ -2,13 +2,16 @@ package io.github.xiaowuiot.vehicle.platform.device;
 
 import io.github.xiaowuiot.vehicle.core.i18n.Messages;
 import io.github.xiaowuiot.vehicle.core.common.BizException;
+import io.github.xiaowuiot.vehicle.core.common.CommonError;
 import io.github.xiaowuiot.vehicle.core.common.PageResult;
 import io.github.xiaowuiot.vehicle.core.config.ConditionalOnHubRole;
 import io.github.xiaowuiot.vehicle.core.config.HubRole;
 import io.github.xiaowuiot.vehicle.core.device.Protocol;
+import io.github.xiaowuiot.vehicle.platform.common.DataScope;
 import io.github.xiaowuiot.vehicle.platform.common.PageQuery;
 import io.github.xiaowuiot.vehicle.platform.common.PlatformError;
 import io.github.xiaowuiot.vehicle.platform.common.Specs;
+import io.github.xiaowuiot.vehicle.platform.org.OrganizationRepository;
 import io.github.xiaowuiot.vehicle.platform.security.DataScopeResolver;
 import io.github.xiaowuiot.vehicle.platform.security.SecurityContexts;
 import io.github.xiaowuiot.vehicle.platform.vehicle.Vehicle;
@@ -22,9 +25,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 
 /**
  * 待审核注册（注册策略为 REVIEW 时）。通过后建终端档案（带车牌的一并建车辆），终端下次注册即可成功。
+ * <p>
+ * 待审核的终端还不属于任何组织，列表里又有终端号、车牌和来源地址，所以只有数据范围覆盖全部组织的用户
+ * （超级管理员、管整个平台的管理员）能看和处理；只管一部分组织的用户在「终端」里直接登记自己的终端。
  */
 @Service
 @ConditionalOnHubRole(HubRole.PLATFORM)
@@ -35,6 +42,7 @@ public class RegistrationService {
     private final TerminalRepository terminals;
     private final VehicleRepository vehicles;
     private final DataScopeResolver scopes;
+    private final OrganizationRepository orgs;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
@@ -49,6 +57,9 @@ public class RegistrationService {
 
     @Transactional(readOnly = true)
     public PageResult<PendingView> page(String keyword, PendingRegistration.Status status, PageQuery page) {
+        if (!coversAllOrgs()) {
+            return new PageResult<>(List.of(), 0, page.page(), page.size());
+        }
         var spec = Specs.<PendingRegistration>keyword(keyword, "terminalId", "plateNo")
                 .and(Specs.eq("status", status));
         return PageQuery.result(pendings.findAll(spec, page.pageable(Sort.by(Sort.Direction.DESC, "lastAttemptAt"))),
@@ -102,15 +113,29 @@ public class RegistrationService {
 
     @Transactional
     public void delete(long id) {
+        checkCoversAllOrgs();
         pendings.delete(pendings.findById(id).orElseThrow(() -> BizException.notFound(Messages.get("platform.entity.registration"))));
     }
 
     private PendingRegistration loadPending(long id) {
+        checkCoversAllOrgs();
         PendingRegistration p = pendings.findById(id).orElseThrow(() -> BizException.notFound(Messages.get("platform.entity.registration")));
         if (p.getStatus() != PendingRegistration.Status.PENDING) {
             throw new BizException(PlatformError.REGISTRATION_HANDLED);
         }
         return p;
+    }
+
+    /** 当前用户的数据范围是否覆盖全部组织 */
+    private boolean coversAllOrgs() {
+        DataScope scope = scopes.current();
+        return scope.unrestricted() || scope.orgIds().containsAll(orgs.findAllIds());
+    }
+
+    private void checkCoversAllOrgs() {
+        if (!coversAllOrgs()) {
+            throw new BizException(CommonError.FORBIDDEN, Messages.get("platform.device.reviewAllOrgsOnly"));
+        }
     }
 
     private void handled(PendingRegistration p, PendingRegistration.Status status) {
