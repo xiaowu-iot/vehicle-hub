@@ -60,7 +60,18 @@ public class LateReplies {
      * @return 是不是一条迟到的应答
      */
     public boolean onGeneralReply(String terminalId, int replyMessageId, int result) {
-        TimedOut t = timedOut.remove(new Key(terminalId, replyMessageId));
+        return onReply(terminalId, replyMessageId, resultName(result));
+    }
+
+    /**
+     * 收到用专门的消息应答的结果（如 0x9205 的录像列表 0x1205）时调用，对应的指令之前超时了就打日志。
+     *
+     * @param requestMessageId 平台下发的指令
+     * @param result           应答内容的简单说明，写进日志
+     * @return 是不是一条迟到的应答
+     */
+    public boolean onReply(String terminalId, int requestMessageId, String result) {
+        TimedOut t = timedOut.remove(new Key(terminalId, requestMessageId));
         if (t == null) {
             return false;
         }
@@ -70,7 +81,7 @@ public class LateReplies {
         }
         double seconds = Duration.between(t.sentAt(), now).toMillis() / 1000.0;
         log.warn("终端 {} 在指令超时后才回了 0x{}（{}）的应答：{}，距下发 {} 秒。经常这样可以调大对应的指令超时（视频是 vh.media.command-timeout）",
-                terminalId, hex(replyMessageId), t.command(), resultName(result), String.format("%.1f", seconds));
+                terminalId, hex(requestMessageId), t.command(), result, String.format("%.1f", seconds));
         return true;
     }
 

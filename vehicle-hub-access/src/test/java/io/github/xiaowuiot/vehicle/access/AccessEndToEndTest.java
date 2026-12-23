@@ -11,6 +11,7 @@ import io.github.xiaowuiot.protocol.gb32960.GbFrame;
 import io.github.xiaowuiot.protocol.gb32960.GbFrameDecoder;
 import io.github.xiaowuiot.protocol.gb32960.GbFrameEncoder;
 import io.github.xiaowuiot.protocol.gb32960.Hj1322;
+import io.github.xiaowuiot.protocol.jt1078.Jt1078Bodies;
 import io.github.xiaowuiot.protocol.jt808.Jt808Header;
 import io.github.xiaowuiot.protocol.jt808.Jt808Message;
 import io.github.xiaowuiot.protocol.jt808.Jt808Version;
@@ -94,6 +95,7 @@ import java.util.function.Predicate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.InstanceOfAssertFactories.LIST;
 
 /**
  * 真 TCP 端到端：按接入角色装配整个模块，用协议库的编码器扮演终端连上来。
@@ -331,6 +333,8 @@ class AccessEndToEndTest {
                 .isInstanceOfSatisfying(Position.class, p -> assertThat(p.lat()).isEqualTo(23.1));
         assertThat(await(events, LocationReported.class, e -> e.position().lat() == 23.1)).isNotNull();
 
+        queryRecordingsFlow(gateway, t);
+
         // 超时、离线按约定以 BizException 失败
         CompletableFuture<CommandReply> silent = gateway.send(TERMINAL, new DeviceCommand.QueryAttributes(),
                 Duration.ofMillis(300));
@@ -355,6 +359,48 @@ class AccessEndToEndTest {
         assertThat(offline.reason()).isEqualTo("测试断开");
         assertThat(t.channel.closeFuture().await(WAIT.toMillis())).isTrue();
         assertThat(sessions.isOnline(TERMINAL)).isFalse();
+    }
+
+    /** 0x9205 的几种应答方式：直接回列表、先回「成功」再回列表、回「失败」、只回「成功」。 */
+    private void queryRecordingsFlow(CommandGateway gateway, Terminal t) throws Exception {
+        var command = new DeviceCommand.QueryRecordings(0, "261204090000", "261204100000", 0, 0, 0, 0);
+        var list = List.of(new Jt1078Bodies.Resource(1, BEIJING, BEIJING.plusMinutes(5), 0, 0, 1, 1, 1024));
+
+        CompletableFuture<CommandReply> direct = gateway.send(TERMINAL, command);
+        Jt808Message q1 = t.await(Jt1078Bodies.RESOURCE_QUERY);
+        t.send(Jt1078Bodies.RESOURCE_LIST, new Jt1078Bodies.ResourceList(q1.getHeader().getSerialNo(), list));
+        assertThat(direct.get(WAIT.toSeconds(), TimeUnit.SECONDS).body()).asInstanceOf(LIST).hasSize(1);
+
+        // 先「成功」、紧接着列表：结果是列表，不能是空的
+        CompletableFuture<CommandReply> acked = gateway.send(TERMINAL, command);
+        Jt808Message q2 = t.await(Jt1078Bodies.RESOURCE_QUERY);
+        t.reply(q2);
+        t.send(Jt1078Bodies.RESOURCE_LIST, new Jt1078Bodies.ResourceList(q2.getHeader().getSerialNo(), list));
+        CommandReply ackedReply = acked.get(WAIT.toSeconds(), TimeUnit.SECONDS);
+        assertThat(ackedReply.replyMessageId()).isEqualTo(Jt1078Bodies.RESOURCE_LIST);
+        assertThat(ackedReply.body()).asInstanceOf(LIST).hasSize(1);
+
+        // 「成功」之后隔一会儿才上传列表
+        CompletableFuture<CommandReply> slow = gateway.send(TERMINAL, command);
+        Jt808Message q3 = t.await(Jt1078Bodies.RESOURCE_QUERY);
+        t.reply(q3);
+        Thread.sleep(300);
+        assertThat(slow).isNotDone();
+        t.send(Jt1078Bodies.RESOURCE_LIST, new Jt1078Bodies.ResourceList(q3.getHeader().getSerialNo(), list));
+        assertThat(slow.get(WAIT.toSeconds(), TimeUnit.SECONDS).body()).asInstanceOf(LIST).hasSize(1);
+
+        // 「失败」不再等列表
+        CompletableFuture<CommandReply> refused = gateway.send(TERMINAL, command);
+        Jt808Message q4 = t.await(Jt1078Bodies.RESOURCE_QUERY);
+        t.send(MessageId.TERMINAL_GENERAL_RESPONSE,
+                new GeneralResponse(q4.getHeader().getSerialNo(), q4.getMsgId(), GeneralResponse.FAILURE));
+        assertThat(refused.get(WAIT.toSeconds(), TimeUnit.SECONDS).status()).isEqualTo(CommandReply.Status.FAILURE);
+
+        // 只回「成功」：总时长不超过指令超时，提示和完全没应答的不一样
+        CompletableFuture<CommandReply> ackOnly = gateway.send(TERMINAL, command, Duration.ofMillis(800));
+        t.reply(t.await(Jt1078Bodies.RESOURCE_QUERY));
+        assertBizError(ackOnly, CommonError.COMMAND_TIMEOUT);
+        assertThatThrownBy(ackOnly::join).hasMessageContaining("已确认收到指令，但没有上传结果");
     }
 
     private void gb32960Flow(List<HubEvent> events, int port) throws Exception {

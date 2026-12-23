@@ -63,6 +63,14 @@ class LateRepliesTest {
     }
 
     @Test
+    void lateResourceListIsReported() {
+        late.timedOut("13800000001", 0x9205, "查询录像", Duration.ofSeconds(15));
+        now = now.plusSeconds(3);
+        assertThat(late.onReply("13800000001", 0x9205, "录像列表 2 段")).isTrue();
+        assertThat(late.onReply("13800000001", 0x9205, "录像列表 2 段")).isFalse();
+    }
+
+    @Test
     void resultNames() {
         assertThat(LateReplies.resultName(1)).isEqualTo("失败");
         assertThat(LateReplies.resultName(3)).isEqualTo("不支持");

@@ -6,6 +6,7 @@ import io.github.xiaowuiot.vehicle.access.command.Jt808CommandGateway;
 import io.github.xiaowuiot.vehicle.access.command.Jt808CommandTranslator;
 import io.github.xiaowuiot.vehicle.access.command.Jt808ReplyTranslator;
 import io.github.xiaowuiot.vehicle.access.command.LateReplies;
+import io.github.xiaowuiot.vehicle.access.command.ResourceListWaits;
 import io.github.xiaowuiot.vehicle.access.metrics.AccessMetrics;
 import io.github.xiaowuiot.vehicle.access.rawlog.InMemoryRawMessageLog;
 import io.github.xiaowuiot.vehicle.access.session.DeviceResolver;
@@ -42,10 +43,16 @@ public class Jt808AccessConfiguration {
     }
 
     @Bean
+    ResourceListWaits jt808ResourceListWaits() {
+        return new ResourceListWaits();
+    }
+
+    @Bean
     Jt808UplinkHandler jt808UplinkHandler(EventBus bus, DeviceResolver resolver, LocationTranslator translator,
                                           FileStore fileStore, BlockingTasks blockingTasks, LateReplies lateReplies,
-                                          Clock clock) {
-        return new Jt808UplinkHandler(bus, resolver, translator, fileStore, blockingTasks, clock, lateReplies);
+                                          ResourceListWaits resourceLists, Clock clock) {
+        return new Jt808UplinkHandler(bus, resolver, translator, fileStore, blockingTasks, clock, lateReplies,
+                resourceLists);
     }
 
     @Bean
@@ -62,8 +69,9 @@ public class Jt808AccessConfiguration {
     Jt808CommandGateway jt808CommandGateway(Jt808AccessServer server, LocalSessionRegistry registry,
                                             LocationTranslator translator, AttachmentRequests attachmentRequests,
                                             EventBus bus, DeviceResolver resolver, LateReplies lateReplies,
-                                            Clock clock) {
+                                            ResourceListWaits resourceLists, Clock clock) {
         return new Jt808CommandGateway(server::commandSender, registry.manager(), new Jt808CommandTranslator(),
-                new Jt808ReplyTranslator(translator), attachmentRequests, bus, resolver, lateReplies, clock);
+                new Jt808ReplyTranslator(translator), attachmentRequests, bus, resolver, lateReplies,
+                resourceLists, clock);
     }
 }

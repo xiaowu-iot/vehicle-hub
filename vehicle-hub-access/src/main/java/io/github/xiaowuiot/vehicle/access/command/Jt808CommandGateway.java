@@ -5,7 +5,9 @@ import org.springframework.context.i18n.LocaleContextHolder;
 
 import io.github.xiaowuiot.protocol.codec.session.Session;
 import io.github.xiaowuiot.protocol.codec.session.SessionManager;
+import io.github.xiaowuiot.protocol.jt1078.Jt1078Bodies;
 import io.github.xiaowuiot.protocol.jt808.Jt808Message;
+import io.github.xiaowuiot.protocol.jt808.body.GeneralResponse;
 import io.github.xiaowuiot.protocol.jt808.body.Jt808Body;
 import io.github.xiaowuiot.protocol.jt808.server.Jt808CommandSender;
 import io.github.xiaowuiot.vehicle.access.adas.AttachmentRequests;
@@ -55,6 +57,7 @@ public class Jt808CommandGateway implements CommandGateway, AutoCloseable {
     private final DeviceResolver resolver;
     private final Clock clock;
     private final LateReplies lateReplies;
+    private final ResourceListWaits resourceLists;
     private final ExecutorService callbacks = Executors.newThreadPerTaskExecutor(
             Thread.ofVirtual().name("vh-command-", 0).factory());
 
@@ -64,7 +67,7 @@ public class Jt808CommandGateway implements CommandGateway, AutoCloseable {
     public Jt808CommandGateway(Supplier<Jt808CommandSender> sender, SessionManager sessions,
                                Jt808CommandTranslator translator, Jt808ReplyTranslator replies,
                                AttachmentRequests attachmentRequests, EventBus bus, DeviceResolver resolver,
-                               LateReplies lateReplies, Clock clock) {
+                               LateReplies lateReplies, ResourceListWaits resourceLists, Clock clock) {
         this.sender = sender;
         this.sessions = sessions;
         this.translator = translator;
@@ -73,6 +76,7 @@ public class Jt808CommandGateway implements CommandGateway, AutoCloseable {
         this.bus = bus;
         this.resolver = resolver;
         this.lateReplies = lateReplies;
+        this.resourceLists = resourceLists;
         this.clock = clock;
     }
 
@@ -145,12 +149,10 @@ public class Jt808CommandGateway implements CommandGateway, AutoCloseable {
 
     private CompletableFuture<CommandReply> dispatch(String terminalId, DeviceCommand command, Jt808Request request,
                                                      long timeoutMillis) {
-        Jt808CommandSender s = sender.get();
         lateReplies.sending(terminalId, request.messageId());
-        CompletableFuture<Jt808Message> future = request.body() instanceof Jt808Body body
-                // 升级包、长文本、多边形可能超过 1023 字节，协议库按需分包并做发送窗口流控；不超长时等同普通下发
-                ? s.sendLarge(terminalId, request.messageId(), body, timeoutMillis, TimeUnit.MILLISECONDS)
-                : s.send(terminalId, request.messageId(), request.body(), timeoutMillis, TimeUnit.MILLISECONDS);
+        CompletableFuture<Jt808Message> future = request.messageId() == Jt1078Bodies.RESOURCE_QUERY
+                ? queryResourceList(terminalId, request, timeoutMillis)
+                : transmit(terminalId, request, timeoutMillis);
         future.whenComplete((reply, error) -> {
             if (error != null && unwrap(error) instanceof TimeoutException) {
                 // 超时后终端还可能回应答（比如先去连推流地址），记下来，晚到的应答打日志而不是悄悄丢掉
@@ -159,6 +161,52 @@ public class Jt808CommandGateway implements CommandGateway, AutoCloseable {
             }
         });
         return future.thenApply(reply -> replies.translate(terminalId, request.messageId(), reply, clock.instant()));
+    }
+
+    private CompletableFuture<Jt808Message> transmit(String terminalId, Jt808Request request, long timeoutMillis) {
+        Jt808CommandSender s = sender.get();
+        return request.body() instanceof Jt808Body body
+                // 升级包、长文本、多边形可能超过 1023 字节，协议库按需分包并做发送窗口流控；不超长时等同普通下发
+                ? s.sendLarge(terminalId, request.messageId(), body, timeoutMillis, TimeUnit.MILLISECONDS)
+                : s.send(terminalId, request.messageId(), request.body(), timeoutMillis, TimeUnit.MILLISECONDS);
+    }
+
+    /**
+     * 查询录像：有的终端先回通用应答「成功」，再上传列表 0x1205，收到「成功」后在剩下的时间里接着等列表。
+     * 回「失败」「不支持」的不会再有列表，直接返回。
+     */
+    private CompletableFuture<Jt808Message> queryResourceList(String terminalId, Jt808Request request,
+                                                              long timeoutMillis) {
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis);
+        ResourceListWaits.Wait wait = resourceLists.open(terminalId);
+        CompletableFuture<Jt808Message> result;
+        try {
+            result = transmit(terminalId, request, timeoutMillis).thenCompose(reply -> {
+                if (!(reply.getBody() instanceof GeneralResponse g) || !g.isSuccess()) {
+                    return CompletableFuture.completedFuture(reply);
+                }
+                CompletableFuture<Jt808Message> list = new CompletableFuture<>();
+                wait.list(g.getReplySerialNo())
+                        .orTimeout(Math.max(1, deadline - System.nanoTime()), TimeUnit.NANOSECONDS)
+                        .whenComplete((message, error) -> {
+                            if (error == null) {
+                                list.complete(message);
+                            } else {
+                                list.completeExceptionally(new AcknowledgedOnlyException());
+                            }
+                        });
+                return list;
+            });
+        } catch (RuntimeException e) {
+            wait.close();
+            throw e;
+        }
+        result.whenComplete((reply, error) -> wait.close());
+        return result;
+    }
+
+    /** 终端回了通用应答「成功」，但一直没有上传结果。 */
+    static final class AcknowledgedOnlyException extends TimeoutException {
     }
 
     /** 停机过程中执行器已关闭时就地执行，保证调用方的 future 一定会结束。 */
@@ -189,6 +237,8 @@ public class Jt808CommandGateway implements CommandGateway, AutoCloseable {
         Throwable cause = unwrap(error);
         return switch (cause) {
             case BizException biz -> biz;
+            case AcknowledgedOnlyException a -> BizException.i18n(CommonError.COMMAND_TIMEOUT,
+                    "access.command.acknowledgedOnly", terminalId, command.displayName());
             case TimeoutException t -> BizException.i18n(CommonError.COMMAND_TIMEOUT, "access.command.timeout",
                     terminalId, command.displayName());
             case Jt808CommandSender.DeviceOfflineException o -> offline(terminalId);

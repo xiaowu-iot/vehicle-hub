@@ -2,6 +2,7 @@ package io.github.xiaowuiot.vehicle.access.jt808;
 
 import io.github.xiaowuiot.protocol.codec.session.Session;
 import io.github.xiaowuiot.protocol.codec.util.RateLimitedLog;
+import io.github.xiaowuiot.protocol.jt1078.Jt1078Bodies;
 import io.github.xiaowuiot.protocol.jt808.Jt808Message;
 import io.github.xiaowuiot.protocol.jt808.MessageId;
 import io.github.xiaowuiot.protocol.jt808.body.DriverInfo;
@@ -15,6 +16,7 @@ import io.github.xiaowuiot.protocol.jt808.body.Recorder;
 import io.github.xiaowuiot.protocol.jt808.body.UpgradeResult;
 import io.github.xiaowuiot.protocol.jt808.server.Jt808MessageListener;
 import io.github.xiaowuiot.vehicle.access.command.LateReplies;
+import io.github.xiaowuiot.vehicle.access.command.ResourceListWaits;
 import io.github.xiaowuiot.vehicle.access.session.DeviceResolver;
 import io.github.xiaowuiot.vehicle.access.support.BlockingTasks;
 import io.github.xiaowuiot.vehicle.access.support.Values;
@@ -74,15 +76,21 @@ public class Jt808UplinkHandler implements Jt808MessageListener {
     private final BlockingTasks blockingTasks;
     private final Clock clock;
     private final LateReplies lateReplies;
+    private final ResourceListWaits resourceLists;
 
     public Jt808UplinkHandler(EventBus bus, DeviceResolver resolver, LocationTranslator translator, FileStore fileStore,
                               BlockingTasks blockingTasks, Clock clock) {
-        this(bus, resolver, translator, fileStore, blockingTasks, clock, new LateReplies(clock));
+        this(bus, resolver, translator, fileStore, blockingTasks, clock, new LateReplies(clock),
+                new ResourceListWaits());
     }
 
-    /** @param lateReplies 和指令网关共用：网关记下超时的指令，这里收到晚到的通用应答时打日志 */
+    /**
+     * @param lateReplies   和指令网关共用：网关记下超时的指令，这里收到晚到的应答时打日志
+     * @param resourceLists 和指令网关共用：网关等录像列表，这里收到后交过去
+     */
     public Jt808UplinkHandler(EventBus bus, DeviceResolver resolver, LocationTranslator translator, FileStore fileStore,
-                              BlockingTasks blockingTasks, Clock clock, LateReplies lateReplies) {
+                              BlockingTasks blockingTasks, Clock clock, LateReplies lateReplies,
+                              ResourceListWaits resourceLists) {
         this.bus = bus;
         this.resolver = resolver;
         this.translator = translator;
@@ -90,6 +98,7 @@ public class Jt808UplinkHandler implements Jt808MessageListener {
         this.blockingTasks = blockingTasks;
         this.clock = clock;
         this.lateReplies = lateReplies;
+        this.resourceLists = resourceLists;
     }
 
     @Override
@@ -132,6 +141,13 @@ public class Jt808UplinkHandler implements Jt808MessageListener {
                 // 通用应答：等着的指令已经由协议库完成；指令超时后才到的，交给 LateReplies 打日志
                 case GeneralResponse g -> {
                     lateReplies.onGeneralReply(session.getDeviceId(), g.getReplyMsgId(), g.getResult());
+                    yield DONE;
+                }
+                // 录像列表：终端先回过通用应答的，网关还在等这一条；超时后才到的打日志
+                case Jt1078Bodies.ResourceList r -> {
+                    resourceLists.onList(session.getDeviceId(), r.getReplySerialNo(), message);
+                    lateReplies.onReply(session.getDeviceId(), Jt1078Bodies.RESOURCE_QUERY,
+                            "录像列表 " + r.getItems().size() + " 段");
                     yield DONE;
                 }
                 case UpgradeResult u -> {
