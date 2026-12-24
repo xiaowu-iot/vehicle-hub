@@ -18,6 +18,7 @@ import io.github.xiaowuiot.protocol.jt808.Jt808Version;
 import io.github.xiaowuiot.protocol.jt808.MessageId;
 import io.github.xiaowuiot.protocol.jt808.body.Auth;
 import io.github.xiaowuiot.protocol.jt808.body.GeneralResponse;
+import io.github.xiaowuiot.protocol.jt808.body.Jt808Body;
 import io.github.xiaowuiot.protocol.jt808.body.Location;
 import io.github.xiaowuiot.protocol.jt808.body.LocationQueryResponse;
 import io.github.xiaowuiot.protocol.jt808.body.Register;
@@ -55,6 +56,7 @@ import io.github.xiaowuiot.vehicle.core.model.Position;
 import io.github.xiaowuiot.vehicle.core.storage.FileStore;
 import io.github.xiaowuiot.vehicle.core.storage.LocalFileStore;
 import io.netty.bootstrap.Bootstrap;
+import io.netty.buffer.ByteBufUtil;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
@@ -370,6 +372,17 @@ class AccessEndToEndTest {
         Jt808Message q1 = t.await(Jt1078Bodies.RESOURCE_QUERY);
         t.send(Jt1078Bodies.RESOURCE_LIST, new Jt1078Bodies.ResourceList(q1.getHeader().getSerialNo(), list));
         assertThat(direct.get(WAIT.toSeconds(), TimeUnit.SECONDS).body()).asInstanceOf(LIST).hasSize(1);
+
+        // 列表里有一项结束时间是乱码：跳过它，其余的照常返回，不能整条丢掉等到超时
+        CompletableFuture<CommandReply> dirty = gateway.send(TERMINAL, command);
+        int dirtySerial = t.await(Jt1078Bodies.RESOURCE_QUERY).getHeader().getSerialNo();
+        t.send(Jt1078Bodies.RESOURCE_LIST, (Jt808Body) (out, header) -> {
+            out.writeShort(dirtySerial).writeInt(2);
+            String tail = "0000000000000000" + "000101" + "00100000";
+            out.writeBytes(ByteBufUtil.decodeHexDump("05" + "261127140551" + "6B0522183635" + tail));
+            out.writeBytes(ByteBufUtil.decodeHexDump("01" + "261204090000" + "261204091500" + tail));
+        });
+        assertThat(dirty.get(WAIT.toSeconds(), TimeUnit.SECONDS).body()).asInstanceOf(LIST).hasSize(1);
 
         // 先「成功」、紧接着列表：结果是列表，不能是空的
         CompletableFuture<CommandReply> acked = gateway.send(TERMINAL, command);
