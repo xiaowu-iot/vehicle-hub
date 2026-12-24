@@ -36,6 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import javax.crypto.SecretKey;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -51,6 +52,9 @@ public class SecurityConfiguration {
 
     /** 自己校验令牌的路径：这里不解析 Authorization 头，以免它们自己的令牌被当成 JWT 拒掉。 */
     static final List<String> SELF_AUTHENTICATED = List.of("/media/", "/open/", "/mcp", "/ws/");
+
+    /** 登录、刷新接口：不需要访问令牌，客户端顺手带来的失效令牌也不能让请求被拒。 */
+    private static final String[] TOKEN_ISSUING = {"/api/v1/auth/login", "/api/v1/auth/refresh"};
 
     @Bean
     SecretKey jwtSigningKey(PlatformProperties props, HubProperties hub) {
@@ -92,7 +96,7 @@ public class SecurityConfiguration {
                 .headers(h -> h.frameOptions(f -> f.sameOrigin()))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers("/api/v1/auth/login", "/api/v1/auth/refresh").permitAll()
+                        .requestMatchers(TOKEN_ISSUING).permitAll()
                         .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/", "/index.html", "/assets/**", "/favicon.*").permitAll()
@@ -118,7 +122,9 @@ public class SecurityConfiguration {
         DefaultBearerTokenResolver delegate = new DefaultBearerTokenResolver();
         return request -> {
             String path = pathOf(request);
-            return SELF_AUTHENTICATED.stream().anyMatch(path::startsWith) ? null : delegate.resolve(request);
+            boolean ignored = SELF_AUTHENTICATED.stream().anyMatch(path::startsWith)
+                    || Arrays.asList(TOKEN_ISSUING).contains(path);
+            return ignored ? null : delegate.resolve(request);
         };
     }
 

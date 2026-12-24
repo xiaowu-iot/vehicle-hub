@@ -57,6 +57,24 @@ class AuthIntegrationTest extends IntegrationTestSupport {
         assertThat(r.get("message").asString()).isEqualTo("用户名或密码错误");
     }
 
+    /** 浏览器里留着失效的旧令牌时，登录和刷新照样能用；登录之外的接口仍然要拒绝 */
+    @Test
+    void staleAccessTokenDoesNotBlockLoginOrRefresh() throws Exception {
+        String username = createUser("Correct123");
+        String revoked = login(username, "Correct123", 200).at("/data/tokens/accessToken").asString();
+        call(HttpMethod.POST, "/api/v1/auth/logout", revoked, null, 200);
+        for (String stale : List.of(revoked, "not-a-jwt")) {
+            call(HttpMethod.GET, "/api/v1/auth/me", stale, null, 401);
+            JsonNode ok = call(HttpMethod.POST, "/api/v1/auth/login", stale,
+                    Map.of("username", username, "password", "Correct123"), 200);
+            call(HttpMethod.POST, "/api/v1/auth/refresh", stale,
+                    Map.of("refreshToken", ok.at("/data/tokens/refreshToken").asString()), 200);
+            // 密码不对时还是按密码错误提示
+            assertThat(call(HttpMethod.POST, "/api/v1/auth/login", stale,
+                    Map.of("username", username, "password", "wrong"), 401).get("code").asInt()).isEqualTo(20001);
+        }
+    }
+
     @Test
     void refreshRotatesTokensAndLogoutRevokesSession() throws Exception {
         String username = createUser("Correct123");

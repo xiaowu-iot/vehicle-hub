@@ -47,11 +47,16 @@ function safeParse(text: string): unknown {
   }
 }
 
+/** 登录、刷新接口：不带访问令牌（浏览器里可能留着失效的旧令牌），本身的 401 也不代表令牌过期 */
+function isAuthEndpoint(url = ''): boolean {
+  return url.includes('/auth/login') || url.includes('/auth/refresh')
+}
+
 instance.interceptors.request.use((config) => {
   // 后端按它返回对应语言的错误信息
   config.headers.set('Accept-Language', currentLocale())
   const token = tokenHolder.accessToken()
-  if (token && !config.headers.has('Authorization')) {
+  if (token && !config.headers.has('Authorization') && !isAuthEndpoint(config.url)) {
     config.headers.set('Authorization', `Bearer ${token}`)
   }
   return config
@@ -59,12 +64,10 @@ instance.interceptors.request.use((config) => {
 
 /** 判断响应是否为「访问令牌过期 / 无效」：登录、刷新接口本身的 401 不算 */
 function isTokenExpired(error: AxiosError<ApiResult<unknown>>): boolean {
-  const url = error.config?.url ?? ''
   return (
     error.response?.status === UNAUTHORIZED &&
     error.response.data?.code === UNAUTHORIZED &&
-    !url.includes('/auth/login') &&
-    !url.includes('/auth/refresh')
+    !isAuthEndpoint(error.config?.url)
   )
 }
 
