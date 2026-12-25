@@ -25,6 +25,12 @@ public class MediaProperties {
      */
     private int playbackPort = 0;
 
+    /**
+     * 回放按录像时间收流：终端把录像推得比正常播放快时，平台放慢接收，画面按正常速度播。
+     * 终端的录像时间戳不对、开着反而变慢时可以关掉。
+     */
+    private boolean playbackPacing = true;
+
     /** 监听地址，空表示所有网卡。 */
     private String bindAddress;
 

@@ -3,11 +3,13 @@ package io.github.xiaowuiot.vehicle.media.ingest;
 import io.github.xiaowuiot.protocol.codec.proxy.RealAddress;
 
 import io.github.xiaowuiot.protocol.jt1078.Jt1078Packet;
+import io.github.xiaowuiot.vehicle.media.stream.PlaybackPace;
 import io.github.xiaowuiot.vehicle.media.stream.Publisher;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
@@ -20,18 +22,22 @@ final class ChannelPublisher implements Publisher {
     private final int simLength;
     private final int logicalChannel;
     private final Consumer<ChannelPublisher> onKick;
+    private final BiConsumer<ChannelPublisher, PlaybackPace> onPace;
     private final AtomicInteger seq = new AtomicInteger();
 
     /**
      * @param sim    推流包里的 SIM 卡号（BCD 原样），下行包按同样的长度写回，终端才认
      * @param onKick 被踢时在连接的 IO 线程上执行：解绑这个通道，连接上没有别的通道了才断开
+     * @param onPace 切换回放收流快慢时在连接的 IO 线程上执行
      */
-    ChannelPublisher(Channel channel, String sim, int logicalChannel, Consumer<ChannelPublisher> onKick) {
+    ChannelPublisher(Channel channel, String sim, int logicalChannel, Consumer<ChannelPublisher> onKick,
+                     BiConsumer<ChannelPublisher, PlaybackPace> onPace) {
         this.channel = channel;
         this.sim = sim;
         this.simLength = sim.length() / 2;
         this.logicalChannel = logicalChannel;
         this.onKick = onKick;
+        this.onPace = onPace;
     }
 
     int logicalChannel() {
@@ -59,6 +65,11 @@ final class ChannelPublisher implements Publisher {
         p.encode(buf, simLength);
         channel.writeAndFlush(buf, channel.voidPromise());
         return true;
+    }
+
+    @Override
+    public void pace(PlaybackPace pace) {
+        channel.eventLoop().execute(() -> onPace.accept(this, pace));
     }
 
     /**

@@ -5,6 +5,7 @@ import io.github.xiaowuiot.protocol.jt1078.media.AudioCodec;
 import io.github.xiaowuiot.protocol.jt1078.media.MediaStream;
 import io.github.xiaowuiot.vehicle.media.stream.CloseReason;
 import io.github.xiaowuiot.vehicle.media.stream.MediaEndpoint;
+import io.github.xiaowuiot.vehicle.media.stream.PlaybackPace;
 import io.github.xiaowuiot.vehicle.media.stream.StreamId;
 import io.github.xiaowuiot.vehicle.media.stream.StreamManager;
 import io.github.xiaowuiot.vehicle.media.stream.StreamSession;
@@ -18,11 +19,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -166,6 +169,55 @@ class IngestServerTest {
             assertThat(head[15] >> 4).as("数据类型：音频").isEqualTo(Jt1078Packet.TYPE_AUDIO);
             int bodyLength = ((head[24] & 0xFF) << 8) | (head[25] & 0xFF);
             assertThat(bodyLength).isEqualTo(320);
+        }
+    }
+
+    /** 5 秒录像一次推完（约 64 KB，一次就能读进来）：画面按录像时间到，暂停时不走，最后一帧都不少。 */
+    @Test
+    void playbackPushedAtOnceIsDeliveredAtRecordedSpeed() throws Exception {
+        Instant start = Instant.parse("2026-01-01T00:00:00Z");
+        StreamId id = manager.open(new StreamSpec.Playback("13800138000", 1, 0, 0, 0, 0, 0, start,
+                start.plusSeconds(5))).session().id();
+        var viewer = new TagCollector(125);
+        manager.attachViewer(id, viewer);
+
+        try (Socket socket = new Socket("127.0.0.1", server.livePort())) {
+            var terminal = new Terminal1078("013800138000", 1);
+            var all = new ByteArrayOutputStream();
+            for (int i = 0; i < 125; i++) {
+                all.writeBytes(i % 25 == 0 ? terminal.keyFrame(1000 + i * 40, 1500) : terminal.interFrame(1000 + i * 40, 400));
+            }
+            long from = System.nanoTime();
+            socket.getOutputStream().write(all.toByteArray());
+            socket.shutdownOutput();
+
+            StreamSession s = awaitPublishing(id);
+            Thread.sleep(1000);
+            assertThat(s.media().frames()).as("1 秒左右只到 1 秒多的画面").isBetween(15L, 60L);
+
+            s.publisher().orElseThrow().pace(PlaybackPace.PAUSED);
+            Thread.sleep(200);
+            long atPause = s.media().frames();
+            Thread.sleep(1000);
+            assertThat(s.media().frames()).as("暂停时不走").isEqualTo(atPause);
+            s.publisher().orElseThrow().pace(PlaybackPace.NORMAL);
+
+            assertThat(viewer.frames.await(10, TimeUnit.SECONDS)).as("连接已经断开也要放完").isTrue();
+            assertThat(Duration.ofNanos(System.nanoTime() - from)).isBetween(Duration.ofMillis(4500), Duration.ofMillis(9000));
+        }
+    }
+
+    @Test
+    void livePushIsNotPaced() throws Exception {
+        StreamId id = manager.open(new StreamSpec.Live("13800138000", 1, StreamType.MAIN, true)).session().id();
+        var viewer = new TagCollector(250);
+        manager.attachViewer(id, viewer);
+        try (Socket socket = new Socket("127.0.0.1", server.livePort())) {
+            var terminal = new Terminal1078("013800138000", 1);
+            for (int i = 0; i < 250; i++) {
+                socket.getOutputStream().write(i == 0 ? terminal.keyFrame(1000, 1500) : terminal.interFrame(1000 + i * 40, 400));
+            }
+            assertThat(viewer.frames.await(3, TimeUnit.SECONDS)).as("10 秒的画面马上到").isTrue();
         }
     }
 

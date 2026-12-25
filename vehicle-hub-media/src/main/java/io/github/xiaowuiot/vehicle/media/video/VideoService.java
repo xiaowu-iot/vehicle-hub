@@ -15,6 +15,7 @@ import io.github.xiaowuiot.vehicle.media.play.MediaUrls;
 import io.github.xiaowuiot.vehicle.media.play.PlayTokenService;
 import io.github.xiaowuiot.vehicle.media.relay.RtmpRelayListener;
 import io.github.xiaowuiot.vehicle.media.stream.CloseReason;
+import io.github.xiaowuiot.vehicle.media.stream.PlaybackPace;
 import io.github.xiaowuiot.vehicle.media.stream.StreamId;
 import io.github.xiaowuiot.vehicle.media.stream.StreamManager;
 import io.github.xiaowuiot.vehicle.media.stream.StreamSession;
@@ -139,7 +140,15 @@ public class VideoService {
         if (req.action() == VideoDtos.PlaybackAction.STOP) {
             // 终端已经确认结束，不用再发 0x9202
             streams.close(id, CloseReason.PLAYBACK_FINISHED);
+            return;
         }
+        PlaybackPace pace = switch (req.action()) {
+            case PAUSE -> PlaybackPace.PAUSED;
+            case SEEK -> PlaybackPace.SEEKING;
+            case FAST_FORWARD, REWIND, KEYFRAME -> PlaybackPace.UNPACED;
+            default -> PlaybackPace.NORMAL;
+        };
+        streams.find(id).flatMap(StreamSession::publisher).ifPresent(p -> p.pace(pace));
     }
 
     // ======================= 云台 =======================

@@ -93,7 +93,7 @@ public class MediaConfiguration {
                 : io.github.xiaowuiot.protocol.codec.proxy.ProxyProtocol.of(proxy.getTrustedProxies(),
                         proxy.isAllowDirect(), proxy.getHeaderTimeout() == null ? 0 : proxy.getHeaderTimeout().toMillis());
         return new IngestServer(streams, endpoint, new IngestServer.Settings(props.getBindAddress(), props.getPort(),
-                playbackPort, props.getSimLength(), props.getReadTimeout(), proxyProtocol));
+                playbackPort, props.getSimLength(), props.getReadTimeout(), proxyProtocol, props.isPlaybackPacing()));
     }
 
     @Bean

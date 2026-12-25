@@ -49,11 +49,12 @@ public class IngestServer {
      */
     /**
      * @param proxyProtocol 前面有负载均衡做 TLS 卸载时的 PROXY 协议设置，null 表示关闭
+     * @param playbackPacing 回放按录像时间收流
      */
     public record Settings(String bindAddress, int port, int playbackPort, int simLength, Duration readTimeout,
-                           ProxyProtocol proxyProtocol) {
+                           ProxyProtocol proxyProtocol, boolean playbackPacing) {
         public Settings(String bindAddress, int port, int playbackPort, int simLength, Duration readTimeout) {
-            this(bindAddress, port, playbackPort, simLength, readTimeout, null);
+            this(bindAddress, port, playbackPort, simLength, readTimeout, null, true);
         }
     }
 
@@ -103,7 +104,8 @@ public class IngestServer {
                         ch.pipeline()
                                 .addLast("idle", new IdleStateHandler(idle, 0, 0, TimeUnit.MILLISECONDS))
                                 .addLast("decoder", new Jt1078PacketDecoder(settings.simLength()))
-                                .addLast("ingest", new IngestHandler(manager, route, bytesIn));
+                                .addLast("ingest", new IngestHandler(manager, route, bytesIn,
+                                        settings.playbackPacing()));
                         if (settings.proxyProtocol() != null) {
                             // 放在最前面：PROXY 头解析完才往后放行，推流连接的地址是设备真实地址
                             settings.proxyProtocol().install(ch.pipeline());

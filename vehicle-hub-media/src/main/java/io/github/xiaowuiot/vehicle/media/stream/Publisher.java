@@ -15,6 +15,10 @@ public interface Publisher {
      */
     boolean sendAudio(int payloadType, byte[] payload);
 
+    /** 切换回放收流的快慢，不阻塞；不是回放的流忽略。 */
+    default void pace(PlaybackPace pace) {
+    }
+
     /** 断开（被新连接顶替、流被关闭）。可以重复调用。 */
     void kick(String reason);
 }
